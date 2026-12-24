@@ -36,8 +36,8 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Format, lint and typecheck
+        run: pnpm check && pnpm typecheck
 
       - name: Build
         run: pnpm build

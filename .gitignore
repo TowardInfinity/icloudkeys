@@ -10,3 +10,4 @@ target/
 /docs/plans/
 /NOTES.md
 /scratch/
+.vitest/

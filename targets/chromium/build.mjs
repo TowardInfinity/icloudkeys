@@ -2,7 +2,7 @@
 // content script is a separate IIFE build; the popup and service worker are ES modules.
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build } from "vite-plus";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const outDir = here("./dist");

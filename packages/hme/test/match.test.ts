@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { addressesForSite, type HmeEmail } from "../src/index.ts";
 
 const alias = (fields: Partial<HmeEmail>): HmeEmail =>

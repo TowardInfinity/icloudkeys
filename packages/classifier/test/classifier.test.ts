@@ -8,7 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css" };

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { PasswordsClient, ProtocolError, type State } from "../src/protocol.ts";
 import { FakeHelper } from "./fake-helper.ts";
 

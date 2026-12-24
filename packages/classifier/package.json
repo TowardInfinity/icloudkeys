@@ -7,7 +7,7 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "test": "vitest run",
+    "test": "vp test run",
     "benchmark": "node scripts/benchmark.mjs",
     "typecheck": "tsc -p ."
   }

@@ -17,6 +17,7 @@ iCloudKeys is an unofficial Chromium MV3 extension for Apple Passwords and Hide 
 The stack is Node from `.nvmrc`, pnpm and stable Rust.
 
 ```sh
+pnpm check            # format, lint and types (Vite+)
 pnpm typecheck
 pnpm test             # also builds the extension for its browser tests
 pnpm benchmark        # run when field detection changes; fails if a score drops

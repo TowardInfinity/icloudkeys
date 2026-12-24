@@ -149,7 +149,10 @@ function highlight(fields: HTMLInputElement[], password: string): void {
     for (const [k, v] of Object.entries(HIGHLIGHT)) f.style.setProperty(k, v, "important");
     const restore = (e: Event) => {
       if (!e.isTrusted || f.value === password) return;
-      for (const [k, v, prio] of saved) v ? f.style.setProperty(k, v, prio) : f.style.removeProperty(k);
+      for (const [k, v, prio] of saved) {
+        if (v) f.style.setProperty(k, v, prio);
+        else f.style.removeProperty(k);
+      }
       f.removeEventListener("input", restore, true);
       highlighted.delete(f);
     };

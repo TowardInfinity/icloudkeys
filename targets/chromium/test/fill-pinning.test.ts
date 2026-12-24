@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Worker } from "playwright";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 const EXT = fileURLToPath(new URL("../dist", import.meta.url));
 const PAGE = fileURLToPath(new URL("../../../packages/classifier/test/fixtures/login-standard.html", import.meta.url));
@@ -96,7 +96,7 @@ it("installs the Hide My Email header rules scoped to itself", async () => {
     }
     return [];
   });
-  expect(rules.map((r) => r.id).sort()).toEqual([1, 2]);
+  expect(rules.map((r) => r.id).sort((a, b) => a - b)).toEqual([1, 2]);
   for (const r of rules) {
     expect(r.condition.initiatorDomains).toEqual(["pejdijmoenmkgeppbflobdenhhabjlaj"]);
     expect(r.condition.tabIds).toEqual([-1]);

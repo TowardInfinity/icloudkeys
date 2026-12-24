@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { bytesToHex, bytesToUtf8, hexToBytes } from "../src/bytes.ts";
 import { SRPSession } from "../src/srp.ts";
 import vectors from "./srp-vectors.json" with { type: "json" };

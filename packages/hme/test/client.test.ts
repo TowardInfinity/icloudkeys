@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { HmeClient, HmeError, dnrRules, type HmeFetch } from "../src/index.ts";
 
 const PMS = "https://p99-maildomainws.icloud.com";

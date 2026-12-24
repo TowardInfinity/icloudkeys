@@ -2,7 +2,7 @@
 // the answers go. Runs the router against the fake helper, with no browser.
 
 import { PasswordsClient } from "@icloudkeys/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { FakeHelper } from "../../../packages/core/test/fake-helper.ts";
 import type { ToContent } from "../src/messages.ts";
 import { createRouter, webHost, type Sender } from "../src/router.ts";
@@ -442,7 +442,7 @@ describe("Hide My Email", () => {
   });
 
   it.each([
-    ["without a shown address", async (h: any) => undefined],
+    ["without a shown address", async (_h: any) => undefined],
     ["from another tab", async (h: any) => h({ type: "hmeGenerate" }, tab2)],
   ])("refuses Use %s", async (_name, before) => {
     const { handle, hme } = await setup();
