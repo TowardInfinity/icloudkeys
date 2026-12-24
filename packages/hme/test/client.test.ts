@@ -50,7 +50,14 @@ describe("session", () => {
     expect((await new HmeClient({ fetch: f }).session()).reason).toBe("rate-limited");
   });
   it("bootstraps once", async () => {
-    const { f, calls } = fake({ ...validate, [`GET ${PMS}/v2/hme/list`]: env({ hmeEmails: [], forwardToEmails: [], selectedForwardTo: "a" }) });
+    const { f, calls } = fake({
+      ...validate,
+      [`GET ${PMS}/v2/hme/list`]: env({
+        hmeEmails: [],
+        forwardToEmails: [],
+        selectedForwardTo: "a",
+      }),
+    });
     const c = new HmeClient({ fetch: f });
     await c.session();
     await c.list();
@@ -63,7 +70,11 @@ describe("operations", () => {
   const hme = { anonymousId: "id1", hme: "a@icloud.com", isActive: true };
   const { f, calls } = fake({
     ...validate,
-    [`GET ${PMS}/v2/hme/list`]: env({ hmeEmails: [hme], forwardToEmails: ["x"], selectedForwardTo: "x" }),
+    [`GET ${PMS}/v2/hme/list`]: env({
+      hmeEmails: [hme],
+      forwardToEmails: ["x"],
+      selectedForwardTo: "x",
+    }),
     [`POST ${PMS}/v1/hme/generate`]: env({ hme: "cand@icloud.com" }),
     [`POST ${PMS}/v1/hme/reserve`]: env({ hme }),
     [`POST ${PMS}/v1/hme/updateMetaData`]: env({}),
@@ -120,7 +131,9 @@ describe("errors", () => {
   it("429 on an operation", async () => {
     let n = 0;
     const f: HmeFetch = async (url) =>
-      url.endsWith("/validate") ? ok(validate["POST https://setup.icloud.com/setup/ws/1/validate"]) : (n++, ok({}, 429));
+      url.endsWith("/validate")
+        ? ok(validate["POST https://setup.icloud.com/setup/ws/1/validate"])
+        : (n++, ok({}, 429));
     await expect(new HmeClient({ fetch: f }).generate()).rejects.toBeInstanceOf(HmeError);
     expect(n).toBe(1);
   });
@@ -162,9 +175,19 @@ describe("dnrRules", () => {
 
 describe("bootstrap", () => {
   it("refuses a service URL off iCloud, since cookies would follow it", async () => {
-    for (const url of ["https://evil.example/hme", "http://p99-maildomainws.icloud.com", "https://icloud.com.evil.example"]) {
-      const fetch: HmeFetch = async () => ({ ok: true, status: 200, json: async () => ({ webservices: { premiummailsettings: { url } } }) });
-      await expect(new HmeClient({ fetch }).list()).rejects.toMatchObject({ code: "unexpected-shape" });
+    for (const url of [
+      "https://evil.example/hme",
+      "http://p99-maildomainws.icloud.com",
+      "https://icloud.com.evil.example",
+    ]) {
+      const fetch: HmeFetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ webservices: { premiummailsettings: { url } } }),
+      });
+      await expect(new HmeClient({ fetch }).list()).rejects.toMatchObject({
+        code: "unexpected-shape",
+      });
     }
   });
 });

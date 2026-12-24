@@ -11,7 +11,9 @@ import { chromium, type BrowserContext, type Worker } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 const EXT = fileURLToPath(new URL("../dist", import.meta.url));
-const PAGE = fileURLToPath(new URL("../../../packages/classifier/test/fixtures/login-standard.html", import.meta.url));
+const PAGE = fileURLToPath(
+  new URL("../../../packages/classifier/test/fixtures/login-standard.html", import.meta.url),
+);
 
 let server: Server;
 let url: string;
@@ -28,7 +30,12 @@ beforeAll(async () => {
   profile = await mkdtemp(join(tmpdir(), "icloudkeys-e2e-"));
   ctx = await chromium.launchPersistentContext(profile, {
     headless: false,
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, "--headless=new", "--no-first-run"],
+    args: [
+      `--disable-extensions-except=${EXT}`,
+      `--load-extension=${EXT}`,
+      "--headless=new",
+      "--no-first-run",
+    ],
   });
   sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
 });

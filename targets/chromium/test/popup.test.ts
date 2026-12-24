@@ -28,7 +28,9 @@ beforeAll(async () => {
     const path = (req.url ?? "/").slice(1);
     const body = await readFile(DIST + path).catch(() => null);
     if (!body) return void res.writeHead(404).end();
-    res.writeHead(200, { "content-type": path.endsWith(".js") ? "text/javascript" : "text/html" }).end(body);
+    res
+      .writeHead(200, { "content-type": path.endsWith(".js") ? "text/javascript" : "text/html" })
+      .end(body);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const addr = server.address();
@@ -50,7 +52,9 @@ async function open(): Promise<Page> {
 }
 
 const verifies = (page: Page) =>
-  page.evaluate(() => ((window as any).__sent as { type: string }[]).filter((m) => m.type === "verify"));
+  page.evaluate(() =>
+    ((window as any).__sent as { type: string }[]).filter((m) => m.type === "verify"),
+  );
 
 describe("Hide My Email", () => {
   async function hmeRow(hme: unknown) {
@@ -66,7 +70,11 @@ describe("Hide My Email", () => {
     return { page, row };
   }
   const opened = (page: Page) => page.evaluate(() => (window as any).__opened as string[]);
-  const created = (page: Page) => page.evaluate(() => ((window as any).__sent as { type: string }[]).filter((m) => m.type === "hmeCreate").length);
+  const created = (page: Page) =>
+    page.evaluate(
+      () =>
+        ((window as any).__sent as { type: string }[]).filter((m) => m.type === "hmeCreate").length,
+    );
 
   it("opens iCloud.com when the browser isn't signed in", async () => {
     const { page, row } = await hmeRow({ available: false, reason: "not-signed-in" });

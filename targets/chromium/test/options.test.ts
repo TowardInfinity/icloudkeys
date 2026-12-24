@@ -44,7 +44,9 @@ beforeAll(async () => {
     const path = (req.url ?? "/").slice(1);
     const body = await readFile(DIST + path).catch(() => null);
     if (!body) return void res.writeHead(404).end();
-    res.writeHead(200, { "content-type": path.endsWith(".js") ? "text/javascript" : "text/html" }).end(body);
+    res
+      .writeHead(200, { "content-type": path.endsWith(".js") ? "text/javascript" : "text/html" })
+      .end(body);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const addr = server.address();
@@ -62,7 +64,9 @@ async function open(stored: Record<string, unknown> = {}): Promise<Page> {
   await page.addInitScript(STUB);
   await page.addInitScript((s) => Object.assign((window as any).__stored, s), stored);
   await page.goto(`${base}/options.html`);
-  await page.waitForFunction(() => document.title.endsWith("Settings") && document.title !== "Settings");
+  await page.waitForFunction(
+    () => document.title.endsWith("Settings") && document.title !== "Settings",
+  );
   return page;
 }
 
@@ -106,15 +110,13 @@ describe("settings page", () => {
   it("turns the browser's AutoFill off, then hands it back", async () => {
     const page = await open();
     await page.click("#browserAutoFillOff");
-    await expect.poll(() => log(page)).toEqual([
-      ...SERVICES.map((n) => ["set", n, false]),
-      ["save", { browserAutoFillOff: true }],
-    ]);
+    await expect
+      .poll(() => log(page))
+      .toEqual([...SERVICES.map((n) => ["set", n, false]), ["save", { browserAutoFillOff: true }]]);
     await page.click("#browserAutoFillOff");
-    await expect.poll(async () => (await log(page)).slice(4)).toEqual([
-      ...SERVICES.map((n) => ["clear", n]),
-      ["save", { browserAutoFillOff: false }],
-    ]);
+    await expect
+      .poll(async () => (await log(page)).slice(4))
+      .toEqual([...SERVICES.map((n) => ["clear", n]), ["save", { browserAutoFillOff: false }]]);
     await page.close();
   });
 
@@ -122,11 +124,13 @@ describe("settings page", () => {
     const page = await open();
     await page.evaluate(() => (window as any).__dropService("autofillCreditCardEnabled"));
     await page.click("#browserAutoFillOff");
-    await expect.poll(() => log(page)).toEqual([
-      ["set", "passwordSavingEnabled", false],
-      ["set", "autofillAddressEnabled", false],
-      ["save", { browserAutoFillOff: true }],
-    ]);
+    await expect
+      .poll(() => log(page))
+      .toEqual([
+        ["set", "passwordSavingEnabled", false],
+        ["set", "autofillAddressEnabled", false],
+        ["save", { browserAutoFillOff: true }],
+      ]);
     await page.close();
   });
 });

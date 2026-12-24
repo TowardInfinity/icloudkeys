@@ -41,7 +41,8 @@ box("browserAutoFillOff").addEventListener("change", async (e) => {
       input.checked = false;
       return;
     }
-    if (!off && !(await chrome.permissions.contains({ permissions: ["privacy"] }))) return void saveSettings({ browserAutoFillOff: false });
+    if (!off && !(await chrome.permissions.contains({ permissions: ["privacy"] })))
+      return void saveSettings({ browserAutoFillOff: false });
     await setBrowserAutoFill(off);
     await saveSettings({ browserAutoFillOff: off });
   } catch (err) {

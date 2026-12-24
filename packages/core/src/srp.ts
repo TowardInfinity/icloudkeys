@@ -28,7 +28,10 @@ const g = 5n;
 
 if (N.toString(16).length !== 768) throw new Error("SRP group prime is corrupt");
 
-export const SecretSessionVersion = { SRPWithOldVerification: 0, SRPWithRFCVerification: 1 } as const;
+export const SecretSessionVersion = {
+  SRPWithOldVerification: 0,
+  SRPWithRFCVerification: 1,
+} as const;
 export const MSGType = {
   ClientKeyExchange: 0,
   ServerKeyExchange: 1,
@@ -111,7 +114,9 @@ export class SRPSession {
     const u = bytesToBigInt(await sha256(padBytes(A, N_BYTES), padBytes(B, N_BYTES)));
     if (u === 0n) throw new Error("invalid SRP parameter: u == 0");
     const k = bytesToBigInt(await sha256(bigIntToBytes(N), padBytes(bigIntToBytes(g), N_BYTES)));
-    const x = bytesToBigInt(await sha256(salt, await sha256(utf8ToBytes(this.username + ":" + pin))));
+    const x = bytesToBigInt(
+      await sha256(salt, await sha256(utf8ToBytes(this.username + ":" + pin))),
+    );
 
     const base = mod(Bn - mod(k * powmod(g, x, N), N), N);
     const S = powmod(base, this.privateKey + u * x, N);
@@ -143,14 +148,22 @@ export class SRPSession {
   /** Requests are ciphertext+tag || iv, matching Apple's SecretSession.encrypt. */
   async encrypt(obj: unknown): Promise<Bytes> {
     const iv = this.random(16);
-    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await this.key(), utf8ToBytes(JSON.stringify(obj)));
+    const ct = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      await this.key(),
+      utf8ToBytes(JSON.stringify(obj)),
+    );
     return concatBytes(new Uint8Array(ct), iv);
   }
 
   /** Replies are iv || ciphertext+tag: the opposite order from requests, on purpose. */
   async decrypt(bytes: Bytes): Promise<Bytes> {
     const iv = bytes.slice(0, 16);
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await this.key(), bytes.slice(16));
+    const pt = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv },
+      await this.key(),
+      bytes.slice(16),
+    );
     return new Uint8Array(pt);
   }
 }

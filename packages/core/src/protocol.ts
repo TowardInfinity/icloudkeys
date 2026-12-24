@@ -5,7 +5,13 @@
 // Nothing here touches a browser API: the caller supplies the port, so this runs the same
 // under an MV3 service worker, a Firefox event page, or a test.
 
-import { base64ToBytes, bytesToBase64, bytesToUtf8, constantTimeEqual, utf8ToBytes } from "./bytes.ts";
+import {
+  base64ToBytes,
+  bytesToBase64,
+  bytesToUtf8,
+  constantTimeEqual,
+  utf8ToBytes,
+} from "./bytes.ts";
 import { MSGType, SRPSession, SecretSessionVersion } from "./srp.ts";
 
 export const HOST_NAME = "com.apple.passwordmanager";
@@ -183,10 +189,15 @@ export class PasswordsClient {
     return run;
   }
 
-  private send(cmd: number, body: Record<string, unknown> = {}, timeoutMs: number | null = 5000): Promise<HelperMessage> {
+  private send(
+    cmd: number,
+    body: Record<string, unknown> = {},
+    timeoutMs: number | null = 5000,
+  ): Promise<HelperMessage> {
     const port = this.port;
     if (!port) return Promise.reject(new ProtocolError("connection closed"));
-    if (this.waiters.has(cmd)) return Promise.reject(new ProtocolError("another request is already in flight"));
+    if (this.waiters.has(cmd))
+      return Promise.reject(new ProtocolError("another request is already in flight"));
     return new Promise((resolve, reject) => {
       const w: Waiter = { resolve, reject, timer: undefined };
       if (timeoutMs !== null) {
@@ -265,7 +276,10 @@ export class PasswordsClient {
       const reply = await this.send(Command.GET_CAPABILITIES);
       caps = (reply.capabilities ?? {}) as Record<string, unknown>;
       // the helper negotiates per handshake via PROTO, so only an explicit non-RFC demand is fatal
-      if (caps.secretSessionVersion !== undefined && caps.secretSessionVersion !== SecretSessionVersion.SRPWithRFCVerification) {
+      if (
+        caps.secretSessionVersion !== undefined &&
+        caps.secretSessionVersion !== SecretSessionVersion.SRPWithRFCVerification
+      ) {
         throw new ProtocolError("helper requires an unsupported SRP verification mode");
       }
     } catch (e) {
@@ -274,7 +288,10 @@ export class PasswordsClient {
       throw e;
     }
     this.capabilities = caps;
-    this.session = new SRPSession({ base64: caps.shouldUseBase64 === true, ...this.opts.sessionOptions });
+    this.session = new SRPSession({
+      base64: caps.shouldUseBase64 === true,
+      ...this.opts.sessionOptions,
+    });
     this.setState("needs_pin");
   }
 
@@ -324,8 +341,10 @@ export class PasswordsClient {
     const pake = parsePake(reply);
     if (pake.TID !== session.username) throw new ProtocolError("challenge for another session");
     if (pake.ErrCode !== undefined) throw new ProtocolError(`server hello error ${pake.ErrCode}`);
-    if (String(pake.MSG) !== String(MSGType.ServerKeyExchange)) throw new ProtocolError("unexpected server message");
-    if (pake.PROTO !== SecretSessionVersion.SRPWithRFCVerification) throw new ProtocolError("unsupported protocol");
+    if (String(pake.MSG) !== String(MSGType.ServerKeyExchange))
+      throw new ProtocolError("unexpected server message");
+    if (pake.PROTO !== SecretSessionVersion.SRPWithRFCVerification)
+      throw new ProtocolError("unsupported protocol");
 
     session.setChallenge(session.deserialize(pake.B), session.deserialize(pake.s));
     this.challengeAt = this.now();
@@ -350,16 +369,26 @@ export class PasswordsClient {
         const reply = await this.send(Command.HANDSHAKE, {
           msg: {
             QID: "m2",
-            PAKE: jsonToBase64({ TID: session.username, MSG: MSGType.ClientVerification, M: session.serialize(m, false) }),
+            PAKE: jsonToBase64({
+              TID: session.username,
+              MSG: MSGType.ClientVerification,
+              M: session.serialize(m, false),
+            }),
           },
         });
         const pake = parsePake(reply);
-        if (pake.TID !== session.username) throw new ProtocolError("verification for another session");
-        if (String(pake.MSG) !== String(MSGType.ServerVerification)) throw new ProtocolError("unexpected server message");
+        if (pake.TID !== session.username)
+          throw new ProtocolError("verification for another session");
+        if (String(pake.MSG) !== String(MSGType.ServerVerification))
+          throw new ProtocolError("unexpected server message");
         if (pake.ErrCode === 1) throw new ProtocolError("Incorrect code", "incorrect_code");
-        if (pake.ErrCode !== undefined && pake.ErrCode !== 0) throw new ProtocolError(`verification error ${pake.ErrCode}`);
+        if (pake.ErrCode !== undefined && pake.ErrCode !== 0)
+          throw new ProtocolError(`verification error ${pake.ErrCode}`);
         const hamk = await session.expectedServerProof(m);
-        if (typeof pake.HAMK !== "string" || !constantTimeEqual(session.deserialize(pake.HAMK), hamk)) {
+        if (
+          typeof pake.HAMK !== "string" ||
+          !constantTimeEqual(session.deserialize(pake.HAMK), hamk)
+        ) {
           throw new ProtocolError("server proof mismatch");
         }
         this.setState("unlocked");
@@ -415,7 +444,10 @@ export class PasswordsClient {
         { ACT: Action.GHOST_SEARCH, URL: hostname },
         5000,
       );
-      return (res.Entries ?? []).map((e: any) => ({ username: String(e.USR ?? ""), sites: e.sites ?? [] }));
+      return (res.Entries ?? []).map((e: any) => ({
+        username: String(e.USR ?? ""),
+        sites: e.sites ?? [],
+      }));
     });
   }
 
@@ -423,7 +455,11 @@ export class PasswordsClient {
    * The password for one login on `hostname`. Callers must pass the hostname of the frame being
    * filled, never a login's `sites`, which a page could point at another origin.
    */
-  async getPassword(tabId: number, hostname: string, username: string): Promise<Credential | undefined> {
+  async getPassword(
+    tabId: number,
+    hostname: string,
+    username: string,
+  ): Promise<Credential | undefined> {
     if (!this.ready) throw new ProtocolError("not unlocked");
     return this.withLock(async () => {
       const res = await this.query(
@@ -442,17 +478,37 @@ export class PasswordsClient {
    * Offers a login to the helper, which decides add versus update and shows the Mac's own save
    * prompt. The reply is an empty ack; whether the user saved is never reported back.
    */
-  async saveLogin(tabId: number, hostname: string, username: string, password: string): Promise<void> {
+  async saveLogin(
+    tabId: number,
+    hostname: string,
+    username: string,
+    password: string,
+  ): Promise<void> {
     if (!this.ready) throw new ProtocolError("not unlocked");
     if (!password) throw new ProtocolError("no password to save");
     return this.withLock(async () => {
       const session = this.requireSession();
       const sdata = session.serialize(
-        await session.encrypt({ ACT: Action.MAYBE_ADD, URL: "", USR: "", PWD: "", NURL: hostname, NUSR: username, NPWD: password }),
+        await session.encrypt({
+          ACT: Action.MAYBE_ADD,
+          URL: "",
+          USR: "",
+          PWD: "",
+          NURL: hostname,
+          NUSR: username,
+          NPWD: password,
+        }),
       );
-      const payload = { QID: QueryId[Command.SET_PASSWORD_FOR_LOGIN_NAME_URL], SMSG: JSON.stringify({ TID: session.username, SDATA: sdata }) };
+      const payload = {
+        QID: QueryId[Command.SET_PASSWORD_FOR_LOGIN_NAME_URL],
+        SMSG: JSON.stringify({ TID: session.username, SDATA: sdata }),
+      };
       try {
-        await this.send(Command.SET_PASSWORD_FOR_LOGIN_NAME_URL, { tabId, frameId: 0, payload }, 3000);
+        await this.send(
+          Command.SET_PASSWORD_FOR_LOGIN_NAME_URL,
+          { tabId, frameId: 0, payload },
+          3000,
+        );
       } catch (e) {
         // the confirmation lives in the native prompt, so a slow ack is not a failure
         if (!(e instanceof ProtocolError && e.code === "timeout")) throw e;
@@ -461,23 +517,41 @@ export class PasswordsClient {
   }
 
   /** Codes the helper would offer for these frames. `requiresAuth`: reading one needs Touch ID. */
-  async getOneTimeCodes(target: FrameTarget, username?: string): Promise<{ entries: OneTimeCode[]; requiresAuth: boolean }> {
+  async getOneTimeCodes(
+    target: FrameTarget,
+    username?: string,
+  ): Promise<{ entries: OneTimeCode[]; requiresAuth: boolean }> {
     if (!this.ready) throw new ProtocolError("not unlocked");
     if (!this.canFillOneTimeCodes) return { entries: [], requiresAuth: false };
-    const body: Record<string, unknown> = { ACT: Action.GHOST_SEARCH, TYPE: "oneTimeCodes", frameURLs: target.frameUrls };
+    const body: Record<string, unknown> = {
+      ACT: Action.GHOST_SEARCH,
+      TYPE: "oneTimeCodes",
+      frameURLs: target.frameUrls,
+    };
     if (username) body.username = username;
     return this.withLock(async () => {
       const res = await this.query(Command.GET_ONE_TIME_CODES, target, body, 8000);
-      return { entries: normalizeCodes(res.Entries), requiresAuth: res.RequiresUserAuthenticationToFill === true };
+      return {
+        entries: normalizeCodes(res.Entries),
+        requiresAuth: res.RequiresUserAuthenticationToFill === true,
+      };
     });
   }
 
   /** The current value of a code, read at pick time. No timeout: the helper may wait on Touch ID. */
   async readOneTimeCode(target: FrameTarget, username?: string): Promise<OneTimeCode[]> {
     if (!this.ready) throw new ProtocolError("not unlocked");
-    const body: Record<string, unknown> = { ACT: Action.SEARCH, TYPE: "oneTimeCodes", frameURLs: target.frameUrls };
+    const body: Record<string, unknown> = {
+      ACT: Action.SEARCH,
+      TYPE: "oneTimeCodes",
+      frameURLs: target.frameUrls,
+    };
     if (username) body.username = username;
-    return this.withLock(async () => normalizeCodes((await this.query(Command.DID_FILL_ONE_TIME_CODE, target, body, null)).Entries));
+    return this.withLock(async () =>
+      normalizeCodes(
+        (await this.query(Command.DID_FILL_ONE_TIME_CODE, target, body, null)).Entries,
+      ),
+    );
   }
 
   /** Opens the Passwords app, optionally at a search, the new-password sheet, or TOTP setup. */
@@ -485,11 +559,13 @@ export class PasswordsClient {
     if (!this.port) throw new ProtocolError("not connected");
     const msg: HelperMessage = { cmd: Command.LAUNCH_PASSWORDS_APP };
     if ("totpUri" in target) {
-      if (!this.canSetUpTotp) throw new ProtocolError("this helper can't set up verification codes");
+      if (!this.canSetUpTotp)
+        throw new ProtocolError("this helper can't set up verification codes");
       msg.setUpTOTPURI = target.totpUri;
       if (target.totpPageUrl) msg.setUpTOTPPageURL = target.totpPageUrl;
     } else if ("newPasswordUrl" in target) {
-      if (!this.canOpenNewPasswordSheet) throw new ProtocolError("this helper can't open the new-password sheet");
+      if (!this.canOpenNewPasswordSheet)
+        throw new ProtocolError("this helper can't open the new-password sheet");
       msg.newPasswordWithSuggestedURL = target.newPasswordUrl;
     } else if ("searchUrl" in target) {
       msg.searchQueryURL = target.searchUrl;

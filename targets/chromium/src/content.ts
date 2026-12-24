@@ -28,14 +28,21 @@ import {
   shownAccount,
   submittedId,
 } from "@icloudkeys/classifier";
-import { alphanumericPasswordFor, complexPasswordFor, strongPasswordFor, type Login } from "@icloudkeys/core";
+import {
+  alphanumericPasswordFor,
+  complexPasswordFor,
+  strongPasswordFor,
+  type Login,
+} from "@icloudkeys/core";
 import { Dropdown, type Row } from "./dropdown.ts";
 import { KeyButton } from "./keybutton.ts";
 import type { CodeRow, ContentRequest, FillResult, Response, ToContent } from "./messages.ts";
 import { NAME } from "./name.ts";
 import { DEFAULTS, loadSettings, onSettingsChange } from "./settings.ts";
 
-readShadowRootsWith((el) => (el instanceof HTMLElement ? (chrome.dom?.openOrClosedShadowRoot(el) ?? null) : null));
+readShadowRootsWith((el) =>
+  el instanceof HTMLElement ? (chrome.dom?.openOrClosedShadowRoot(el) ?? null) : null,
+);
 
 const dropdown = new Dropdown(NAME);
 const keyButton = new KeyButton(NAME);
@@ -106,7 +113,11 @@ function render(): void {
 function generatedRows(field: HTMLInputElement, res: Response | undefined): Row[] {
   // while locked a save would be dropped, leaving the account with a password nothing stored
   if (!(res?.ok && res.status.state === "unlocked" && isNewPasswordField(field))) return [];
-  const rules = { passwordrules: field.getAttribute("passwordrules"), minLength: field.minLength, maxLength: field.maxLength };
+  const rules = {
+    passwordrules: field.getAttribute("passwordrules"),
+    minLength: field.minLength,
+    maxLength: field.maxLength,
+  };
   const rows: Row[] = [];
   for (const [label, make] of [
     ["Use Strong Password", strongPasswordFor],
@@ -138,14 +149,21 @@ function generatedRows(field: HTMLInputElement, res: Response | undefined): Row[
 const HIGHLIGHT = { "background-color": "#fff8c4", color: "#1d1d1f" };
 
 // per highlighted field: its own style from before the first highlight, and the current listener
-const highlighted = new WeakMap<HTMLInputElement, { saved: (readonly [string, string, string])[]; restore: (e: Event) => void }>();
+const highlighted = new WeakMap<
+  HTMLInputElement,
+  { saved: (readonly [string, string, string])[]; restore: (e: Event) => void }
+>();
 
 function highlight(fields: HTMLInputElement[], password: string): void {
   for (const f of fields) {
     const prev = highlighted.get(f);
     // a second pick must not save our own yellow as the field's style
     if (prev) f.removeEventListener("input", prev.restore, true);
-    const saved = prev?.saved ?? Object.keys(HIGHLIGHT).map((k) => [k, f.style.getPropertyValue(k), f.style.getPropertyPriority(k)] as const);
+    const saved =
+      prev?.saved ??
+      Object.keys(HIGHLIGHT).map(
+        (k) => [k, f.style.getPropertyValue(k), f.style.getPropertyPriority(k)] as const,
+      );
     for (const [k, v] of Object.entries(HIGHLIGHT)) f.style.setProperty(k, v, "important");
     const restore = (e: Event) => {
       if (!e.isTrusted || f.value === password) return;
@@ -189,10 +207,18 @@ function rowsFor(current: Offer): Row[] {
   const typed = isPasswordField(field) ? "" : value.trim().toLowerCase();
   const purpose = typed ? null : emailPurpose(field);
   // otherwise the feature is invisible and nothing says why
-  const create = !purpose ? [] : res?.status.canHideEmail ? [aliasRow(field)] : res?.status.hmeNeedsSignIn ? [signInRow] : [];
+  const create = !purpose
+    ? []
+    : res?.status.canHideEmail
+      ? [aliasRow(field)]
+      : res?.status.hmeNeedsSignIn
+        ? [signInRow]
+        : [];
   // a saved login with this address already fills the password too
   const saved = isLogin && res?.ok ? (res.logins ?? []).map((l) => l.username.toLowerCase()) : [];
-  const existing = (current.addresses ?? []).filter((a) => a.toLowerCase().startsWith(typed) && !saved.includes(a.toLowerCase()));
+  const existing = (current.addresses ?? []).filter(
+    (a) => a.toLowerCase().startsWith(typed) && !saved.includes(a.toLowerCase()),
+  );
   const hide = [...existing.map((address) => existingAddressRow(field, address)), ...create];
   const apple = !value.trim() && (isLogin || purpose) && appleSignInControl() ? [appleRow] : [];
   const rows: Row[] = [...generated];
@@ -204,7 +230,10 @@ function rowsFor(current: Offer): Row[] {
   const typedLogins = (res.logins ?? []).filter((l) => !typed || matches(l.username, typed));
   // the password step of a login whose id is settled, by a pick or the page naming the account;
   // the rest stay one row away
-  const settled = isPasswordField(field) && !current.showAll ? (res.picked ?? shownAccount(field))?.toLowerCase() : undefined;
+  const settled =
+    isPasswordField(field) && !current.showAll
+      ? (res.picked ?? shownAccount(field))?.toLowerCase()
+      : undefined;
   const narrowed = typedLogins.filter((l) => l.username.toLowerCase() === settled);
   const logins = narrowed.length ? narrowed : typedLogins;
   // typing past every saved login closes the list, as in Safari
@@ -228,7 +257,9 @@ function rowsFor(current: Offer): Row[] {
     },
   }));
   // a page that doesn't say what it is, on a site with a saved login, is more likely a sign-in
-  rows.push(...(purpose === "signup" || !logins.length ? [...hide, ...loginRows] : [...loginRows, ...hide]));
+  rows.push(
+    ...(purpose === "signup" || !logins.length ? [...hide, ...loginRows] : [...loginRows, ...hide]),
+  );
   if (logins.length < typedLogins.length) {
     rows.push({
       label: "Other Accounts",
@@ -261,17 +292,26 @@ async function offerCodes(field: HTMLInputElement, asked = false): Promise<void>
   showCodes(field, res, asked);
 }
 
-function showCodes(field: HTMLInputElement, res: Response | undefined, asked: boolean, showAll = false): void {
+function showCodes(
+  field: HTMLInputElement,
+  res: Response | undefined,
+  asked: boolean,
+  showAll = false,
+): void {
   const rows: Row[] = res?.status.canFillCodes ? (lockedRows(res) ?? []) : [];
   const all = res?.ok ? (res.codes ?? []) : [];
-  const picked = res?.ok && !showAll ? (res.picked ?? shownAccount(field))?.toLowerCase() : undefined;
+  const picked =
+    res?.ok && !showAll ? (res.picked ?? shownAccount(field))?.toLowerCase() : undefined;
   const isPicked = (c: CodeRow) => c.source === "totp" && c.username.toLowerCase() === picked;
   // messages aren't tied to an account; a pick with no code of its own hides nothing
   const codes = all.some(isPicked) ? all.filter((c) => c.source !== "totp" || isPicked(c)) : all;
   for (const c of codes) {
     rows.push({
       icon: "code",
-      label: c.source === "totp" ? `Verification code${c.username ? ` for ${c.username}` : ""}` : "Code from Messages",
+      label:
+        c.source === "totp"
+          ? `Verification code${c.username ? ` for ${c.username}` : ""}`
+          : "Code from Messages",
       detail: c.domain || undefined,
       onPick: () => {
         codeAnchor = field;
@@ -280,12 +320,17 @@ function showCodes(field: HTMLInputElement, res: Response | undefined, asked: bo
     });
   }
   if (codes.length < all.length) {
-    rows.push({ label: "Other Accounts", icon: "key", onPick: () => showCodes(field, res, asked, true) });
+    rows.push({
+      label: "Other Accounts",
+      icon: "key",
+      onPick: () => showCodes(field, res, asked, true),
+    });
   }
   if (!rows.length && asked) {
     rows.push({
       label: "No verification code for this site",
-      detail: "For a texted code, use the Fill code bubble from macOS. Click to add one in Passwords.",
+      detail:
+        "For a texted code, use the Fill code bubble from macOS. Click to add one in Passwords.",
       icon: "code",
       onPick: () => void send({ type: "inlineLaunch" }),
     });
@@ -340,14 +385,25 @@ async function offerAlias(field: HTMLInputElement, shown?: Row[]): Promise<void>
         setFieldValue(field, used.address);
       },
     },
-    { label: "Refresh", detail: "Show a different address", icon: "refresh", footer: true, onPick: () => void offerAlias(field, rows) },
+    {
+      label: "Refresh",
+      detail: "Show a different address",
+      icon: "refresh",
+      footer: true,
+      onPick: () => void offerAlias(field, rows),
+    },
   ];
   dropdown.show(field, rows);
 }
 
 function aliasFailed(field: HTMLInputElement, res: Response | undefined): void {
   dropdown.show(field, [
-    { label: "Hide My Email unavailable", detail: res && !res.ok ? res.error : undefined, icon: "mail", onPick: () => {} },
+    {
+      label: "Hide My Email unavailable",
+      detail: res && !res.ok ? res.error : undefined,
+      icon: "mail",
+      onPick: () => {},
+    },
   ]);
 }
 
@@ -360,7 +416,12 @@ function consider(field: EventTarget | null, onFocus = false): void {
     if (kind === "otp") codeAnchor = field as HTMLInputElement;
     return;
   }
-  if ((kind === "login" || kind === "otp") && settings.keyButton) keyButton.show(field as HTMLInputElement, () => pressKey(field as HTMLInputElement), kind === "otp" ? otpBoxGroup(field as HTMLInputElement)?.at(-1) : undefined);
+  if ((kind === "login" || kind === "otp") && settings.keyButton)
+    keyButton.show(
+      field as HTMLInputElement,
+      () => pressKey(field as HTMLInputElement),
+      kind === "otp" ? otpBoxGroup(field as HTMLInputElement)?.at(-1) : undefined,
+    );
   else keyButton.hide();
   // a filled field (by us, or by the user) doesn't need the list in the way; a click, ArrowDown
   // or the key button still brings it up
@@ -401,7 +462,13 @@ document.addEventListener(
   "mousedown",
   (e) => {
     const field = deepFocused(e.composedPath()[0] ?? null);
-    if (e.isTrusted && !dropdown.open && field instanceof HTMLInputElement && field === deepActive()) consider(field);
+    if (
+      e.isTrusted &&
+      !dropdown.open &&
+      field instanceof HTMLInputElement &&
+      field === deepActive()
+    )
+      consider(field);
   },
   true,
 );
@@ -420,7 +487,10 @@ document.addEventListener(
     const field = deepFocused(e.composedPath()[0] ?? null) as Element;
     if (!e.isTrusted || !isUsernameField(field)) return;
     const typed = field.value.trim().toLowerCase();
-    const saved = offer?.field === field && offer.res?.ok ? offer.res.logins?.find((l) => l.username.toLowerCase() === typed) : undefined;
+    const saved =
+      offer?.field === field && offer.res?.ok
+        ? offer.res.logins?.find((l) => l.username.toLowerCase() === typed)
+        : undefined;
     const username = saved?.username ?? "";
     if (username === toldPick) return;
     toldPick = username;
@@ -433,7 +503,8 @@ document.addEventListener(
   "focusout",
   (e) => {
     const left = e.composedPath()[0];
-    if (e.isTrusted && left instanceof Element && keyButton.field && holds(left, keyButton.field)) keyButton.hide();
+    if (e.isTrusted && left instanceof Element && keyButton.field && holds(left, keyButton.field))
+      keyButton.hide();
   },
   true,
 );
@@ -464,7 +535,8 @@ document.addEventListener(
     if (!e.isTrusted) return;
     const field = deepFocused(e.composedPath()[0] ?? null);
     // emptying a filled field brings back the list it skipped on focus
-    if (!offer && field instanceof HTMLInputElement && field.value === "" && field === deepActive()) return consider(field);
+    if (!offer && field instanceof HTMLInputElement && field.value === "" && field === deepActive())
+      return consider(field);
     if (!offer || field !== offer.field) return;
     // the list covers what's being typed into a password or code field
     if (isPasswordField(offer.field) || isOtpField(offer.field)) return dropdown.close();
@@ -481,7 +553,12 @@ document.addEventListener(
     if (offer && field === offer.field) {
       render();
       if (dropdown.open) e.preventDefault();
-    } else if (settings.inPageAutoFill && field instanceof HTMLInputElement && field === deepActive() && classifyFocus(field)) {
+    } else if (
+      settings.inPageAutoFill &&
+      field instanceof HTMLInputElement &&
+      field === deepActive() &&
+      classifyFocus(field)
+    ) {
       e.preventDefault();
       consider(field);
     }
@@ -491,10 +568,13 @@ document.addEventListener(
 
 function onFill(msg: Exclude<ToContent, { type: "signInCheck" }>): FillResult {
   // the background pinned the secret to this frame's host; a navigation in between must not leak it
-  if (location.hostname.toLowerCase() !== msg.expectedHost) return { filled: false, error: "page changed origin" };
+  if (location.hostname.toLowerCase() !== msg.expectedHost)
+    return { filled: false, error: "page changed origin" };
   if (!frameIsSafe()) return { filled: false, error: "refusing to fill a cross-origin frame" };
   if (msg.type === "fill") {
-    const target = loginAnchor?.isConnected ? loginAnchor : (allInputs().find(isLoginField) ?? null);
+    const target = loginAnchor?.isConnected
+      ? loginAnchor
+      : (allInputs().find(isLoginField) ?? null);
     const filled = fillCredentials(msg.username, msg.password, target);
     if (filled) lastFill = { password: msg.password, at: Date.now() };
     return { filled };
@@ -517,7 +597,10 @@ chrome.runtime.onMessage.addListener((msg: ToContent, sender, sendResponse) => {
   if (msg.type === "signInCheck") {
     // a page that draws its form from script gets a moment to put it back up
     // a page still watching its own sign-in (a script-driven site changing its URL) settles it itself
-    setTimeout(() => sendResponse({ filled: false, loginShown: loginShown(), watching: !!stopWatching }), SIGN_IN_SETTLE_MS);
+    setTimeout(
+      () => sendResponse({ filled: false, loginShown: loginShown(), watching: !!stopWatching }),
+      SIGN_IN_SETTLE_MS,
+    );
     return true;
   }
   sendResponse(onFill(msg));
@@ -585,7 +668,8 @@ function maybeOfferSave(scope: ParentNode): void {
     }
     return;
   }
-  const generated = recent(lastGenerated, 10 * 60_000) && sub.allPasswords.includes(lastGenerated!.password);
+  const generated =
+    recent(lastGenerated, 10 * 60_000) && sub.allPasswords.includes(lastGenerated!.password);
   const password = generated ? lastGenerated!.password : sub.password;
   // a login we just filled, submitted unchanged, is not a save
   if (!generated && recent(lastFill, 5 * 60_000) && lastFill!.password === password) return;
@@ -596,7 +680,13 @@ function maybeOfferSave(scope: ParentNode): void {
   // only sign-ins wait: a new password (a change form often stays up after it worked) is offered
   // at once, since losing it would lock the user out of the account
   const afterSignIn = !generated && !sub.isNew;
-  void send({ type: "offerSave", username: sub.username, password, isNew: sub.isNew || generated, afterSignIn });
+  void send({
+    type: "offerSave",
+    username: sub.username,
+    password,
+    isNew: sub.isNew || generated,
+    afterSignIn,
+  });
   if (afterSignIn) watchSignIn();
 }
 
@@ -632,7 +722,9 @@ document.addEventListener(
     // a button inside a shadow root retargets to its host; composedPath has the real one
     const target = clickedElement(e);
     if (!e.isTrusted || !(target instanceof Element)) return;
-    const ctrl = target.closest('button, input[type=submit], input[type=button], [role="button"], a');
+    const ctrl = target.closest(
+      'button, input[type=submit], input[type=button], [role="button"], a',
+    );
     if (isSubmitControl(ctrl)) maybeOfferSave(formAround(ctrl!) ?? document);
   },
   true,
@@ -644,7 +736,8 @@ document.addEventListener(
     if (!e.isTrusted || e.key !== "Enter" || dropdown.selecting) return;
     const t = deepFocused(e.composedPath()[0] ?? null);
     // formless logins submit from script on Enter, with no submit event
-    if (t instanceof HTMLInputElement && (isPasswordField(t) || isUsernameField(t))) maybeOfferSave(formAround(t) ?? document);
+    if (t instanceof HTMLInputElement && (isPasswordField(t) || isUsernameField(t)))
+      maybeOfferSave(formAround(t) ?? document);
   },
   true,
 );
