@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { bytesToHex, bytesToUtf8, hexToBytes } from "../src/bytes.ts";
 import { SRPSession } from "../src/srp.ts";
 import vectors from "./srp-vectors.json" with { type: "json" };
@@ -7,7 +7,11 @@ import vectors from "./srp-vectors.json" with { type: "json" };
 // with a leading zero byte and a session key whose high byte is zero
 describe.each(vectors)("golden vector (base64=$base64, salt $salt)", (v) => {
   function session() {
-    const queue = [hexToBytes(v.usernameBytes), hexToBytes(v.clientPrivateKey), hexToBytes(v.requestIv)];
+    const queue = [
+      hexToBytes(v.usernameBytes),
+      hexToBytes(v.clientPrivateKey),
+      hexToBytes(v.requestIv),
+    ];
     return new SRPSession({ base64: v.base64, random: () => queue.shift()! });
   }
 
@@ -37,5 +41,7 @@ describe.each(vectors)("golden vector (base64=$base64, salt $salt)", (v) => {
 
 it("rejects an out-of-range server key", () => {
   const s = new SRPSession();
-  expect(() => s.setChallenge(new Uint8Array([0]), new Uint8Array([1]))).toThrow("invalid server public key");
+  expect(() => s.setChallenge(new Uint8Array([0]), new Uint8Array([1]))).toThrow(
+    "invalid server public key",
+  );
 });

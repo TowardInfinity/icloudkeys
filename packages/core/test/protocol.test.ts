@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { PasswordsClient, ProtocolError, type State } from "../src/protocol.ts";
 import { FakeHelper } from "./fake-helper.ts";
 
@@ -63,7 +63,9 @@ describe("protocol", () => {
     expect(client.state).toBe("needs_pin");
     expect(client.hasChallenge).toBe(false);
     // the next attempt re-issues instead of verifying against the burned challenge
-    await expect(client.verifyPin(helper.pin)).rejects.toMatchObject({ code: "challenge_reissued" });
+    await expect(client.verifyPin(helper.pin)).rejects.toMatchObject({
+      code: "challenge_reissued",
+    });
     await client.verifyPin(helper.pin);
     expect(client.state).toBe("unlocked");
   });
@@ -73,7 +75,9 @@ describe("protocol", () => {
     await client.connect();
     await client.requestChallenge();
     clock.advance(3 * 60_000 + 1);
-    await expect(client.verifyPin(helper.pin)).rejects.toMatchObject({ code: "challenge_reissued" });
+    await expect(client.verifyPin(helper.pin)).rejects.toMatchObject({
+      code: "challenge_reissued",
+    });
     expect(client.hasChallenge).toBe(true);
   });
 
@@ -184,7 +188,9 @@ describe("saving and one-time codes", () => {
   it("refuses to save an empty password", async () => {
     const { client, helper } = setup();
     await pair(client, helper);
-    await expect(client.saveLogin(3, "example.com", "carol", "")).rejects.toBeInstanceOf(ProtocolError);
+    await expect(client.saveLogin(3, "example.com", "carol", "")).rejects.toBeInstanceOf(
+      ProtocolError,
+    );
   });
 
   it("lists no codes when the helper lacks the capability", async () => {
@@ -213,7 +219,11 @@ describe("saving and one-time codes", () => {
     const sent = helper.received.at(-1)!;
     expect(sent.frameId).toBe(2);
     expect(sent.url).toBeUndefined();
-    expect(helper.requests.at(-1)).toMatchObject({ ACT: 5, TYPE: "oneTimeCodes", username: "alice" });
+    expect(helper.requests.at(-1)).toMatchObject({
+      ACT: 5,
+      TYPE: "oneTimeCodes",
+      username: "alice",
+    });
 
     const read = await client.readOneTimeCode(target, "alice");
     expect(read.find((e) => e.source === "totp")?.code).toBe("654321");
@@ -231,8 +241,12 @@ describe("saving and one-time codes", () => {
   it("gates the launch variants on capabilities", async () => {
     const { client, helper } = setup();
     await client.connect();
-    expect(() => client.launchPasswordsApp({ newPasswordUrl: "https://example.com" })).toThrow(ProtocolError);
-    expect(() => client.launchPasswordsApp({ totpUri: "otpauth://totp/x?secret=A" })).toThrow(ProtocolError);
+    expect(() => client.launchPasswordsApp({ newPasswordUrl: "https://example.com" })).toThrow(
+      ProtocolError,
+    );
+    expect(() => client.launchPasswordsApp({ totpUri: "otpauth://totp/x?secret=A" })).toThrow(
+      ProtocolError,
+    );
     client.launchPasswordsApp({ searchUrl: "example.com" });
     expect(helper.received.at(-1)).toEqual({ cmd: 13, searchQueryURL: "example.com" });
   });

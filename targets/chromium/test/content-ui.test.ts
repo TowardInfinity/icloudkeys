@@ -6,7 +6,7 @@ import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 const CONTENT = fileURLToPath(new URL("../dist/content.js", import.meta.url));
 
@@ -172,7 +172,9 @@ beforeAll(async () => {
   const script = await readFile(CONTENT, "utf8");
   server = createServer((req, res) => {
     const body = PAGES[req.url ?? ""] ?? "";
-    res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><body>${body}<script>${STUB}</script><script>${script}</script>`);
+    res
+      .writeHead(200, { "content-type": "text/html" })
+      .end(`<!doctype html><body>${body}<script>${STUB}</script><script>${script}</script>`);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const addr = server.address();
@@ -191,8 +193,10 @@ async function open(path: string): Promise<Page> {
   return page;
 }
 
-const sent = (page: Page) => page.evaluate(() => (window as any).__sent as { type: string; [k: string]: unknown }[]);
-const dropdownShown = (page: Page) => page.evaluate(() => !!document.querySelector("icloudkeys-suggestions"));
+const sent = (page: Page) =>
+  page.evaluate(() => (window as any).__sent as { type: string; [k: string]: unknown }[]);
+const dropdownShown = (page: Page) =>
+  page.evaluate(() => !!document.querySelector("icloudkeys-suggestions"));
 const fills = async (page: Page) => (await sent(page)).filter((m) => m.type === "inlineFill");
 /** The middle of the first row under the header, in page coordinates. */
 const firstRow = (page: Page) =>
@@ -210,7 +214,9 @@ describe("dropdown", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    expect((await sent(page)).filter((m) => m.type === "inlineFill")).toEqual([{ type: "inlineFill", username: "alice" }]);
+    expect((await sent(page)).filter((m) => m.type === "inlineFill")).toEqual([
+      { type: "inlineFill", username: "alice" },
+    ]);
     expect(await dropdownShown(page)).toBe(false);
     await page.close();
   });
@@ -221,7 +227,8 @@ describe("dropdown", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.evaluate(() => {
       const pw = document.querySelector("#pw")!;
-      for (const key of ["ArrowDown", "Enter"]) pw.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      for (const key of ["ArrowDown", "Enter"])
+        pw.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     });
     expect((await sent(page)).some((m) => m.type === "inlineFill")).toBe(false);
     await page.close();
@@ -246,26 +253,46 @@ describe("dropdown", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    const [a, b] = await page.evaluate(() => ["#pw", "#pw2"].map((s) => (document.querySelector(s) as HTMLInputElement).value));
+    const [a, b] = await page.evaluate(() =>
+      ["#pw", "#pw2"].map((s) => (document.querySelector(s) as HTMLInputElement).value),
+    );
     expect(a).toMatch(/^[a-zA-Z0-9]{6}-[a-zA-Z0-9]{6}-[a-zA-Z0-9]{6}$/);
     expect(b).toBe(a);
     await page.click("#go");
     const saves = (await sent(page)).filter((m) => m.type === "offerSave");
-    expect(saves).toEqual([{ type: "offerSave", username: "me@example.com", password: a, isNew: true, afterSignIn: false }]);
+    expect(saves).toEqual([
+      {
+        type: "offerSave",
+        username: "me@example.com",
+        password: a,
+        isNew: true,
+        afterSignIn: false,
+      },
+    ]);
     await page.close();
   });
 
   describe("a Hide My Email address already made for this site", () => {
-    const rowText = (page: any) => page.evaluate(() => [...(document.querySelector("icloudkeys-suggestions") as any).__root.querySelectorAll(".row")].map((r: any) => r.textContent));
+    const rowText = (page: any) =>
+      page.evaluate(() =>
+        [
+          ...(document.querySelector("icloudkeys-suggestions") as any).__root.querySelectorAll(
+            ".row",
+          ),
+        ].map((r: any) => r.textContent),
+      );
     const has = (page: any, addresses: string[], delay = 0) =>
-      page.evaluate(([a, d]: [string[], number]) => {
-        Object.assign(window as any, { __addresses: a, __addressDelay: d });
-        // stays closed to the page; this only lets the test read the rows
-        const attach = Element.prototype.attachShadow;
-        Element.prototype.attachShadow = function (o) {
-          return ((this as any).__root = attach.call(this, o));
-        };
-      }, [addresses, delay]);
+      page.evaluate(
+        ([a, d]: [string[], number]) => {
+          Object.assign(window as any, { __addresses: a, __addressDelay: d });
+          // stays closed to the page; this only lets the test read the rows
+          const attach = Element.prototype.attachShadow;
+          Element.prototype.attachShadow = function (o) {
+            return ((this as any).__root = attach.call(this, o));
+          };
+        },
+        [addresses, delay],
+      );
 
     it("comes first on a sign-up field, fills on a pick, and creates nothing", async () => {
       const page = await open("/signup");
@@ -288,7 +315,11 @@ describe("dropdown", () => {
       await has(page, ["made@icloud.com"]);
       await page.click("#email");
       await expect.poll(async () => (await rowText(page))[0]).toContain("made@icloud.com");
-      const seen = await page.evaluate(() => document.documentElement.outerHTML + (document.querySelector("#email") as HTMLInputElement).value);
+      const seen = await page.evaluate(
+        () =>
+          document.documentElement.outerHTML +
+          (document.querySelector("#email") as HTMLInputElement).value,
+      );
       expect(seen).not.toContain("made@icloud.com");
       await page.close();
     });
@@ -300,7 +331,9 @@ describe("dropdown", () => {
       await expect.poll(async () => (await rowText(page)).join()).toContain("made@icloud.com");
       const rows = await rowText(page);
       expect(rows[0]).toContain("alice");
-      expect(rows.findIndex((r: string) => r.includes("made@icloud.com"))).toBeGreaterThan(rows.findIndex((r: string) => r.includes("bob@example.com")));
+      expect(rows.findIndex((r: string) => r.includes("made@icloud.com"))).toBeGreaterThan(
+        rows.findIndex((r: string) => r.includes("bob@example.com")),
+      );
       await page.close();
     });
 
@@ -310,7 +343,9 @@ describe("dropdown", () => {
       await page.click("#email");
       await expect.poll(() => dropdownShown(page)).toBe(true);
       await page.waitForTimeout(100);
-      expect((await rowText(page)).filter((r: string) => r.toLowerCase().includes("bob@example.com"))).toHaveLength(1);
+      expect(
+        (await rowText(page)).filter((r: string) => r.toLowerCase().includes("bob@example.com")),
+      ).toHaveLength(1);
       await page.close();
     });
 
@@ -383,12 +418,16 @@ describe("dropdown", () => {
     // Refresh, then Use the second address
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "hmeGenerate").length).toBe(2);
+    await expect
+      .poll(async () => (await sent(page)).filter((m) => m.type === "hmeGenerate").length)
+      .toBe(2);
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect.poll(() => page.inputValue("#email")).toBe("x2@icloud.com");
-    expect((await sent(page)).filter((m) => m.type === "hmeReserve")).toEqual([{ type: "hmeReserve" }]);
+    expect((await sent(page)).filter((m) => m.type === "hmeReserve")).toEqual([
+      { type: "hmeReserve" },
+    ]);
     await page.close();
   });
 
@@ -418,7 +457,9 @@ describe("dropdown", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    expect(await page.evaluate(() => (window as any).__opened)).toEqual(["https://www.icloud.com/"]);
+    expect(await page.evaluate(() => (window as any).__opened)).toEqual([
+      "https://www.icloud.com/",
+    ]);
     expect((await sent(page)).map((m) => m.type)).not.toContain("hmeCreate");
     expect(await page.inputValue("#email")).toBe("");
     await page.close();
@@ -430,7 +471,9 @@ describe("dropdown", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    expect((await sent(page)).filter((m) => m.type === "inlineFillCode")).toEqual([{ type: "inlineFillCode", id: 0 }]);
+    expect((await sent(page)).filter((m) => m.type === "inlineFillCode")).toEqual([
+      { type: "inlineFillCode", id: 0 },
+    ]);
     await page.close();
   });
 });
@@ -487,7 +530,11 @@ describe("like Safari's list", () => {
     await page.click("#pw");
     await expect.poll(() => dropdownShown(page)).toBe(true);
     const p = await firstRow(page);
-    await page.evaluate(() => document.querySelector<HTMLElement>("icloudkeys-suggestions")!.style.setProperty("opacity", "0.01", "important"));
+    await page.evaluate(() =>
+      document
+        .querySelector<HTMLElement>("icloudkeys-suggestions")!
+        .style.setProperty("opacity", "0.01", "important"),
+    );
     await page.mouse.click(p.x, p.y);
     expect(await fills(page)).toEqual([]);
     await page.close();
@@ -546,7 +593,9 @@ describe("like Safari's list", () => {
   });
 
   it("keeps the list and key button away when In-Page AutoFill is off, but still fills from the toolbar", async () => {
-    const page = await open("/two-logins#" + encodeURIComponent(JSON.stringify({ inPageAutoFill: false })));
+    const page = await open(
+      "/two-logins#" + encodeURIComponent(JSON.stringify({ inPageAutoFill: false })),
+    );
     await page.waitForTimeout(100);
     await page.click("#pw2");
     await page.waitForTimeout(300);
@@ -556,7 +605,10 @@ describe("like Safari's list", () => {
     expect(await dropdownShown(page)).toBe(false);
     expect((await sent(page)).some((m) => m.type === "inlineLogins")).toBe(false);
     const res = await page.evaluate(() =>
-      (window as any).__deliver({ type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" }, { id: "ext" }),
+      (window as any).__deliver(
+        { type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" },
+        { id: "ext" },
+      ),
     );
     expect(res).toEqual({ filled: true });
     // into the form the user focused, not the first one on the page
@@ -590,7 +642,10 @@ describe("like Safari's list", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await page.evaluate(() =>
-      (window as any).__deliver({ type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" }, { id: "ext" }),
+      (window as any).__deliver(
+        { type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" },
+        { id: "ext" },
+      ),
     );
     // focus coming back to a filled field, as when the toolbar popup closes after a fill
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
@@ -619,7 +674,9 @@ describe("like Safari's list", () => {
     const page = await open("/framed");
     await page.frameLocator("iframe").locator("#user").click();
     await expect.poll(() => dropdownShown(page)).toBe(true);
-    const top = await page.evaluate(() => document.querySelector("icloudkeys-suggestions")!.getBoundingClientRect().top);
+    const top = await page.evaluate(
+      () => document.querySelector("icloudkeys-suggestions")!.getBoundingClientRect().top,
+    );
     expect(top).toBeGreaterThan(300);
     await page.close();
   });
@@ -693,7 +750,8 @@ describe("saving", () => {
     await page.close();
   });
 
-  const outcomes = async (page: Page) => (await sent(page)).filter((m) => m.type === "signInOutcome").map((m) => m.ok);
+  const outcomes = async (page: Page) =>
+    (await sent(page)).filter((m) => m.type === "signInOutcome").map((m) => m.ok);
   const submitTyped = async (page: Page) => {
     await page.fill("#user", "bob");
     await page.fill("#pw", "typed-pw");
@@ -733,7 +791,13 @@ describe("saving", () => {
     await page.keyboard.press("Escape");
     await page.click("#go");
     expect((await sent(page)).filter((m) => m.type === "offerSave")).toEqual([
-      { type: "offerSave", username: "me@example.com", password: "typed-new", isNew: true, afterSignIn: false },
+      {
+        type: "offerSave",
+        username: "me@example.com",
+        password: "typed-new",
+        isNew: true,
+        afterSignIn: false,
+      },
     ]);
     await page.close();
   });
@@ -766,7 +830,8 @@ describe("saving", () => {
   }, 15_000);
 
   it("tells the background whether a newly loaded page still shows a login", async () => {
-    const check = (page: Page) => page.evaluate(() => (window as any).__deliver({ type: "signInCheck" }, { id: "ext" }));
+    const check = (page: Page) =>
+      page.evaluate(() => (window as any).__deliver({ type: "signInCheck" }, { id: "ext" }));
     const login = await open("/login");
     expect(await check(login)).toMatchObject({ loginShown: true });
     await login.close();
@@ -779,7 +844,10 @@ describe("saving", () => {
     const page = await open("/login");
     await page.click("#pw");
     const res = await page.evaluate(() =>
-      (window as any).__deliver({ type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" }, { id: "ext" }),
+      (window as any).__deliver(
+        { type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" },
+        { id: "ext" },
+      ),
     );
     expect(res).toEqual({ filled: true });
     await page.click("#go");
@@ -793,7 +861,11 @@ describe("fills from outside", () => {
     const page = await open("/login");
     const msg = { type: "fill", expectedHost: "127.0.0.1", username: "a", password: "b" };
     const results = await page.evaluate(
-      (msg) => Promise.all([(window as any).__deliver(msg, { id: "other" }), (window as any).__deliver(msg, { id: "ext", tab: { id: 1 } })]),
+      (msg) =>
+        Promise.all([
+          (window as any).__deliver(msg, { id: "other" }),
+          (window as any).__deliver(msg, { id: "ext", tab: { id: 1 } }),
+        ]),
       msg,
     );
     expect(results).toEqual([
@@ -807,7 +879,12 @@ describe("fills from outside", () => {
   it("fills a code into the focused field", async () => {
     const page = await open("/otp");
     await page.click("#code");
-    const res = await page.evaluate(() => (window as any).__deliver({ type: "fillCode", expectedHost: "127.0.0.1", code: "123456" }, { id: "ext" }));
+    const res = await page.evaluate(() =>
+      (window as any).__deliver(
+        { type: "fillCode", expectedHost: "127.0.0.1", code: "123456" },
+        { id: "ext" },
+      ),
+    );
     expect(res).toEqual({ filled: true });
     expect(await page.inputValue("#code")).toBe("123456");
     await page.close();
@@ -820,7 +897,8 @@ describe("regressions", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
   };
-  const bg = (page: Page, sel: string) => page.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
+  const bg = (page: Page, sel: string) =>
+    page.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
 
   it("puts the user name in at once, before the helper answers with the password", async () => {
     const page = await open("/login");
@@ -851,7 +929,9 @@ describe("regressions", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     const pw = await page.inputValue("#pw");
-    expect(pw).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!#$%&*+\-=?@^_])[a-zA-Z0-9!#$%&*+\-=?@^_]{20}$/);
+    expect(pw).toMatch(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!#$%&*+\-=?@^_])[a-zA-Z0-9!#$%&*+\-=?@^_]{20}$/,
+    );
     expect(await page.inputValue("#pw2")).toBe(pw);
     await page.close();
   });
@@ -893,7 +973,9 @@ describe("regressions", () => {
   it("keeps the key button on a field that moves", async () => {
     const page = await open("/login");
     await page.click("#pw");
-    await page.evaluate(() => ((document.querySelector("#pw") as HTMLElement).style.marginTop = "200px"));
+    await page.evaluate(
+      () => ((document.querySelector("#pw") as HTMLElement).style.marginTop = "200px"),
+    );
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -924,8 +1006,15 @@ describe("regressions", () => {
     const page = await open("/many");
     await page.click("#user");
     await expect.poll(() => dropdownShown(page)).toBe(true);
-    const rows = () => page.evaluate(() => (document.querySelector("icloudkeys-suggestions") as any).__root.querySelector(".rows").scrollTop);
-    const r = await page.evaluate(() => document.querySelector("icloudkeys-suggestions")!.getBoundingClientRect());
+    const rows = () =>
+      page.evaluate(
+        () =>
+          (document.querySelector("icloudkeys-suggestions") as any).__root.querySelector(".rows")
+            .scrollTop,
+      );
+    const r = await page.evaluate(() =>
+      document.querySelector("icloudkeys-suggestions")!.getBoundingClientRect(),
+    );
     await page.mouse.move(r.left + 60, r.top + 100);
     await page.mouse.wheel(0, 120);
     await expect.poll(rows).toBeGreaterThan(0);
@@ -957,9 +1046,13 @@ describe("regressions", () => {
   describe("fields in separate shadow roots", () => {
     const fill = (page: Page) =>
       page.evaluate(() =>
-        (window as any).__deliver({ type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" }, { id: "ext" }),
+        (window as any).__deliver(
+          { type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" },
+          { id: "ext" },
+        ),
       );
-    const values = (page: Page, ...names: string[]) => Promise.all(names.map((n) => page.inputValue(`input[name="${n}"]`)));
+    const values = (page: Page, ...names: string[]) =>
+      Promise.all(names.map((n) => page.inputValue(`input[name="${n}"]`)));
 
     it("fills both when the user name is picked", async () => {
       const page = await open("/shadow-login");
@@ -990,7 +1083,13 @@ describe("regressions", () => {
       await page.fill('input[name="password"]', "typed");
       await page.click("#go");
       expect((await sent(page)).filter((m) => m.type === "offerSave")).toEqual([
-        { type: "offerSave", username: "carol", password: "typed", isNew: false, afterSignIn: true },
+        {
+          type: "offerSave",
+          username: "carol",
+          password: "typed",
+          isNew: false,
+          afterSignIn: true,
+        },
       ]);
       await page.close();
     });
@@ -1111,7 +1210,9 @@ describe("regressions", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    expect((await sent(page)).filter((m) => m.type === "inlineFillCode")).toEqual([{ type: "inlineFillCode", id: 0 }]);
+    expect((await sent(page)).filter((m) => m.type === "inlineFillCode")).toEqual([
+      { type: "inlineFillCode", id: 0 },
+    ]);
     await page.close();
   });
 
@@ -1166,7 +1267,9 @@ describe("regressions", () => {
     await page.keyboard.press("Enter");
     await page.click("#user");
     await page.keyboard.type("x");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "inlinePick").at(-1)).toEqual({ type: "inlinePick", username: "" });
+    await expect
+      .poll(async () => (await sent(page)).filter((m) => m.type === "inlinePick").at(-1))
+      .toEqual({ type: "inlinePick", username: "" });
     await page.close();
   });
 
@@ -1177,7 +1280,10 @@ describe("regressions", () => {
   ];
   const openCodes = async (codes: typeof codeRows, picked?: string) => {
     const page = await open("/code-field");
-    await page.evaluate(([c, p]) => Object.assign(window as any, { __codes: c, __picked: p }), [codes, picked] as const);
+    await page.evaluate(([c, p]) => Object.assign(window as any, { __codes: c, __picked: p }), [
+      codes,
+      picked,
+    ] as const);
     await page.click("#c");
     await expect.poll(() => dropdownShown(page)).toBe(true);
     return page;
@@ -1186,7 +1292,8 @@ describe("regressions", () => {
     for (let i = 0; i < downs; i++) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
   };
-  const codeFills = async (page: Page) => (await sent(page)).filter((m) => m.type === "inlineFillCode");
+  const codeFills = async (page: Page) =>
+    (await sent(page)).filter((m) => m.type === "inlineFillCode");
 
   it("offers the picked account's code and messages, not another account's", async () => {
     const page = await openCodes(codeRows, "alice");
@@ -1252,7 +1359,12 @@ describe("regressions", () => {
     await page.click("#user");
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await choose(page, 1);
-    await page.evaluate(() => { const w = window as any; w.next(); w.next(); w.next(); });
+    await page.evaluate(() => {
+      const w = window as any;
+      w.next();
+      w.next();
+      w.next();
+    });
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await choose(page, 2);
     expect(await codeFills(page)).toEqual([{ type: "inlineFillCode", id: 1 }]);
@@ -1264,7 +1376,9 @@ describe("regressions", () => {
     await page.click("#user");
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.type("BOB@EXAMPLE.COM");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "inlinePick").at(-1)).toEqual({ type: "inlinePick", username: "bob@example.com" });
+    await expect
+      .poll(async () => (await sent(page)).filter((m) => m.type === "inlinePick").at(-1))
+      .toEqual({ type: "inlinePick", username: "bob@example.com" });
     await page.close();
   });
 
@@ -1274,7 +1388,9 @@ describe("regressions", () => {
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.type("xyz");
     await page.waitForTimeout(100);
-    expect((await sent(page)).filter((m) => m.type === "inlinePick")).toEqual([{ type: "inlinePick", username: "" }]);
+    expect((await sent(page)).filter((m) => m.type === "inlinePick")).toEqual([
+      { type: "inlinePick", username: "" },
+    ]);
     await page.close();
   });
 
@@ -1300,7 +1416,11 @@ describe("regressions", () => {
     const page = await open("/id-step");
     await page.fill("#user", "new@example.com");
     await page.click("#next");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "inlineIdStep").at(-1)?.username).toBe("new@example.com");
+    await expect
+      .poll(
+        async () => (await sent(page)).filter((m) => m.type === "inlineIdStep").at(-1)?.username,
+      )
+      .toBe("new@example.com");
     await page.close();
   });
 
@@ -1311,7 +1431,11 @@ describe("regressions", () => {
     await choose(page, 1);
     await expect.poll(() => page.inputValue("#user")).toBe("alice");
     await page.click("#next");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "inlineIdStep").at(-1)?.username).toBe("alice");
+    await expect
+      .poll(
+        async () => (await sent(page)).filter((m) => m.type === "inlineIdStep").at(-1)?.username,
+      )
+      .toBe("alice");
     await page.close();
   });
 
@@ -1321,7 +1445,11 @@ describe("regressions", () => {
     await page.mouse.click(box.x + 20, box.y + 8);
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await choose(page, 1);
-    expect(await page.evaluate(() => (document.getElementById("host") as any).__closed.querySelector("#user").value)).toBe("alice");
+    expect(
+      await page.evaluate(
+        () => (document.getElementById("host") as any).__closed.querySelector("#user").value,
+      ),
+    ).toBe("alice");
     await page.close();
   });
 
@@ -1334,7 +1462,9 @@ describe("regressions", () => {
     });
     const box = (await page.locator("#host").boundingBox())!;
     await page.mouse.click(box.x + 20, box.y + box.height - 10);
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "offerSave").at(-1)).toMatchObject({ username: "alice", password: "hunter2-Test!" });
+    await expect
+      .poll(async () => (await sent(page)).filter((m) => m.type === "offerSave").at(-1))
+      .toMatchObject({ username: "alice", password: "hunter2-Test!" });
     await page.close();
   });
 
@@ -1366,7 +1496,9 @@ describe("regressions", () => {
     await page.mouse.click(5, 400);
     await page.click("#user");
     await page.waitForTimeout(100);
-    expect((await sent(page)).filter((m) => m.type === "inlinePick")).toEqual([{ type: "inlinePick", username: "alice" }]);
+    expect((await sent(page)).filter((m) => m.type === "inlinePick")).toEqual([
+      { type: "inlinePick", username: "alice" },
+    ]);
     await page.close();
   });
 
@@ -1374,7 +1506,9 @@ describe("regressions", () => {
     const page = await open("/code-field");
     await page.evaluate(() => ((window as any).__noCodes = true));
     await page.click("#c");
-    await expect.poll(() => page.evaluate(() => !!document.querySelector("icloudkeys-key"))).toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => !!document.querySelector("icloudkeys-key")))
+      .toBe(true);
     await page.waitForTimeout(150);
     expect(await dropdownShown(page)).toBe(false);
     const key = await page.evaluate(() => {
@@ -1390,7 +1524,9 @@ describe("regressions", () => {
     const page = await open("/split-code");
     await page.evaluate(() => ((window as any).__noCodes = true));
     await page.click("#b0");
-    await expect.poll(() => page.evaluate(() => !!document.querySelector("icloudkeys-key"))).toBe(true);
+    await expect
+      .poll(() => page.evaluate(() => !!document.querySelector("icloudkeys-key")))
+      .toBe(true);
     const clear = () =>
       page.evaluate(() => {
         const key = document.querySelector("icloudkeys-key")!.getBoundingClientRect();
@@ -1406,19 +1542,25 @@ describe("regressions", () => {
   describe("a code pasted into a row of boxes", () => {
     const paste = async (at: string, text: string) => {
       const page = await open("/paste-boxes");
-      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: new URL(page.url()).origin,
+      });
       await page.evaluate((t) => navigator.clipboard.writeText(t), text);
       await page.click(at);
       await page.keyboard.press("ControlOrMeta+KeyV");
-      const values = () => page.$$eval("input", (els) => els.map((e) => (e as HTMLInputElement).value));
+      const values = () =>
+        page.$$eval("input", (els) => els.map((e) => (e as HTMLInputElement).value));
       return { page, values };
     };
 
-    it.each(["#p1", "#p3"])("fills the whole row from %s, where the page would cut it short", async (at) => {
-      const { page, values } = await paste(at, "4821");
-      await expect.poll(values).toEqual(["4", "8", "2", "1"]);
-      await page.close();
-    });
+    it.each(["#p1", "#p3"])(
+      "fills the whole row from %s, where the page would cut it short",
+      async (at) => {
+        const { page, values } = await paste(at, "4821");
+        await expect.poll(values).toEqual(["4", "8", "2", "1"]);
+        await page.close();
+      },
+    );
 
     it("leaves a paste into the first box to the page", async () => {
       const { page, values } = await paste("#p0", "4821");
@@ -1427,7 +1569,11 @@ describe("regressions", () => {
       await page.close();
     });
 
-    it.each([["shorter than the row", "48"], ["longer than the row", "482159"], ["not digits, in number boxes", "ABCD"]])("leaves a paste %s to the page", async (_, text) => {
+    it.each([
+      ["shorter than the row", "48"],
+      ["longer than the row", "482159"],
+      ["not digits, in number boxes", "ABCD"],
+    ])("leaves a paste %s to the page", async (_, text) => {
       const { page } = await paste("#p3", text);
       await expect.poll(() => page.evaluate(() => (window as any).__pastes)).toBe(1);
       await page.close();
@@ -1439,7 +1585,11 @@ describe("regressions", () => {
       await page.evaluate(() => {
         const clipboardData = new DataTransfer();
         clipboardData.setData("text/plain", "4821");
-        document.querySelector("#p3")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+        document
+          .querySelector("#p3")!
+          .dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+          );
       });
       expect(await page.evaluate(() => (window as any).__pastes)).toBe(1);
       expect(await page.inputValue("#p0")).toBe("");
@@ -1526,8 +1676,15 @@ describe("regressions", () => {
   it("fills a code across a row of boxes that set no length", async () => {
     const page = await open("/split-code");
     await page.click("#b0");
-    await page.evaluate(() => (window as any).__deliver({ type: "fillCode", expectedHost: "127.0.0.1", code: "123456" }, { id: "ext" }));
-    const values = await page.$$eval("input", (els) => els.map((e) => (e as HTMLInputElement).value).join(""));
+    await page.evaluate(() =>
+      (window as any).__deliver(
+        { type: "fillCode", expectedHost: "127.0.0.1", code: "123456" },
+        { id: "ext" },
+      ),
+    );
+    const values = await page.$$eval("input", (els) =>
+      els.map((e) => (e as HTMLInputElement).value).join(""),
+    );
     expect(values).toBe("123456");
     await page.close();
   });
@@ -1545,10 +1702,16 @@ describe("regressions", () => {
     const page = await open("/two-step-beside-signup");
     await page.click("#user");
     const res = await page.evaluate(() =>
-      (window as any).__deliver({ type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" }, { id: "ext" }),
+      (window as any).__deliver(
+        { type: "fill", expectedHost: "127.0.0.1", username: "alice", password: "hunter2" },
+        { id: "ext" },
+      ),
     );
     expect(res).toEqual({ filled: true });
-    expect([await page.inputValue("#user"), await page.inputValue("#newpw")]).toEqual(["alice", ""]);
+    expect([await page.inputValue("#user"), await page.inputValue("#newpw")]).toEqual([
+      "alice",
+      "",
+    ]);
     await page.close();
   });
 
@@ -1586,7 +1749,9 @@ describe("regressions", () => {
     await page.evaluate(() => ((window as any).__hmeFail = true));
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
-    await expect.poll(async () => (await sent(page)).filter((m) => m.type === "hmeGenerate").length).toBe(2);
+    await expect
+      .poll(async () => (await sent(page)).filter((m) => m.type === "hmeGenerate").length)
+      .toBe(2);
     await expect.poll(() => dropdownShown(page)).toBe(true);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");

@@ -2,9 +2,23 @@
 // against the fake helper. Hosts, tabs and frames come from the browser's `sender`, never from a
 // message body: a page can send anything through its content script.
 
-import { ProtocolError, type FrameTarget, type OneTimeCode, type PasswordsClient } from "@icloudkeys/core";
+import {
+  ProtocolError,
+  type FrameTarget,
+  type OneTimeCode,
+  type PasswordsClient,
+} from "@icloudkeys/core";
 import { addressesForSite, type HmeClient, type HmeEmail, type HmeSession } from "@icloudkeys/hme";
-import type { CodeRow, ContentRequest, FillResult, Request, Response, Status, ToContent, UiRequest } from "./messages.ts";
+import type {
+  CodeRow,
+  ContentRequest,
+  FillResult,
+  Request,
+  Response,
+  Status,
+  ToContent,
+  UiRequest,
+} from "./messages.ts";
 
 export interface Sender {
   id?: string;
@@ -80,7 +94,11 @@ export function webHost(url: string | undefined): string | undefined {
   const host = u.hostname.toLowerCase();
   if (u.protocol === "https:") return host;
   const local =
-    host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".test");
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".test");
   return u.protocol === "http:" && local ? host : undefined;
 }
 
@@ -104,10 +122,23 @@ export function createRouter(env: RouterEnv) {
   // the address shown to each tab; a page can only ever reserve the one we generated for it
   let hmeAliases: { at: number; emails: HmeEmail[]; ttl: number } | undefined;
   let hmeAliasesLoading: Promise<HmeEmail[]> | undefined;
-  const hmePending = new Map<number, { at: number; frameId: number; host: string; address: string }>();
+  const hmePending = new Map<
+    number,
+    { at: number; frameId: number; host: string; address: string }
+  >();
   let hmeSession: { at: number; value: HmeSession } | undefined;
   // a typed password waits here, per tab, until the sign-in it was typed for is seen to work
-  const heldSaves = new Map<number, { at: number; host: string; frameId: number; username: string; password: string; isNew: boolean }>();
+  const heldSaves = new Map<
+    number,
+    {
+      at: number;
+      host: string;
+      frameId: number;
+      username: string;
+      password: string;
+      isNew: boolean;
+    }
+  >();
 
   if (env.setIcon) {
     const setIcon = env.setIcon;
@@ -139,7 +170,8 @@ export function createRouter(env: RouterEnv) {
   }
 
   function loadAliases(hme: NonNullable<RouterEnv["hme"]>): Promise<HmeEmail[]> {
-    if (hmeAliases && now() - hmeAliases.at < hmeAliases.ttl) return Promise.resolve(hmeAliases.emails);
+    if (hmeAliases && now() - hmeAliases.at < hmeAliases.ttl)
+      return Promise.resolve(hmeAliases.emails);
     if (hmeAliasesLoading) return hmeAliasesLoading;
     const loading: Promise<HmeEmail[]> = hme
       .list()
@@ -165,7 +197,11 @@ export function createRouter(env: RouterEnv) {
       forgetAliases();
       return { ok: true, status: status(), addresses: [] };
     }
-    return { ok: true, status: status(), addresses: addressesForSite(await loadAliases(env.hme), at.host) };
+    return {
+      ok: true,
+      status: status(),
+      addresses: addressesForSite(await loadAliases(env.hme), at.host),
+    };
   }
 
   /** The asking frame, for content scripts. */
@@ -174,7 +210,9 @@ export function createRouter(env: RouterEnv) {
     const host = webHost(sender.url);
     if (tabId === undefined || sender.frameId === undefined) throw new Refused("no frame");
     if (!host) throw new Refused("not a secure page");
-    const frameUrls = [...new Set([sender.url!, sender.tab?.url].filter((u): u is string => !!webHost(u)))];
+    const frameUrls = [
+      ...new Set([sender.url!, sender.tab?.url].filter((u): u is string => !!webHost(u))),
+    ];
     return { tabId, frameId: sender.frameId, host, frameUrls };
   }
 
@@ -195,7 +233,9 @@ export function createRouter(env: RouterEnv) {
 
   function livePick(at: Where): string | undefined {
     const pick = picks.get(at.tabId);
-    return pick && pick.host === at.host && now() - pick.at < PICK_TTL_MS ? pick.username : undefined;
+    return pick && pick.host === at.host && now() - pick.at < PICK_TTL_MS
+      ? pick.username
+      : undefined;
   }
 
   async function fillLogin(at: Where, username: string): Promise<Response> {
@@ -213,11 +253,17 @@ export function createRouter(env: RouterEnv) {
   }
 
   async function listCodes(at: Where): Promise<Response> {
-    if (!client.ready || !client.canFillOneTimeCodes) return { ok: true, status: status(), codes: [] };
+    if (!client.ready || !client.canFillOneTimeCodes)
+      return { ok: true, status: status(), codes: [] };
     const target = { tabId: at.tabId, frameId: at.frameId, frameUrls: at.frameUrls };
     const { entries, requiresAuth } = await client.getOneTimeCodes(target);
     codesByTab.set(at.tabId, { at: now(), entries, target });
-    const codes: CodeRow[] = entries.map((e, id) => ({ id, source: e.source, username: e.username, domain: e.domain }));
+    const codes: CodeRow[] = entries.map((e, id) => ({
+      id,
+      source: e.source,
+      username: e.username,
+      domain: e.domain,
+    }));
     const picked = livePick(at);
     return { ok: true, status: status(), codes, requiresAuth, ...(picked ? { picked } : {}) };
   }
@@ -225,14 +271,18 @@ export function createRouter(env: RouterEnv) {
   /** The value of a listed code, re-read for TOTP so a rotated one is never filled. */
   async function resolveCode(at: Where, id: number): Promise<string> {
     const listed = codesByTab.get(at.tabId);
-    if (!listed || now() - listed.at > CODE_LIST_TTL_MS) throw new Refused("code list expired, focus the field again");
+    if (!listed || now() - listed.at > CODE_LIST_TTL_MS)
+      throw new Refused("code list expired, focus the field again");
     // a code listed for one frame is never handed to another
     if (listed.target.frameId !== at.frameId) throw new Refused("code listed for another frame");
     const entry = listed.entries[id];
     if (!entry) throw new Refused("unknown code");
     if (entry.source !== "totp") return entry.code;
     const fresh = await client.readOneTimeCode(listed.target, entry.username);
-    const hit = fresh.find((e) => e.source === "totp" && e.username === entry.username && e.domain === entry.domain) ?? fresh[0];
+    const hit =
+      fresh.find(
+        (e) => e.source === "totp" && e.username === entry.username && e.domain === entry.domain,
+      ) ?? fresh[0];
     if (!hit?.code) throw new Refused("no current code");
     return hit.code;
   }
@@ -240,7 +290,8 @@ export function createRouter(env: RouterEnv) {
   async function createAlias(at: Where): Promise<Response> {
     if (!env.hme) throw new Refused("Hide My Email is not available");
     const last = hmeAt.get(at.tabId) ?? -Infinity;
-    if (now() - last < HME_COOLDOWN_MS) throw new Refused("wait a moment before creating another address");
+    if (now() - last < HME_COOLDOWN_MS)
+      throw new Refused("wait a moment before creating another address");
     hmeAt.set(at.tabId, now());
     const address = await env.hme.generate().catch((e) => {
       // a failure here usually means the sign-in lapsed; recheck before offering again
@@ -254,7 +305,8 @@ export function createRouter(env: RouterEnv) {
 
   async function generateAlias(at: Where): Promise<Response> {
     if (!env.hme) throw new Refused("Hide My Email is not available");
-    if (now() - (hmeGeneratedAt.get(at.tabId) ?? -Infinity) < HME_GENERATE_GAP_MS) throw new Refused("wait a moment");
+    if (now() - (hmeGeneratedAt.get(at.tabId) ?? -Infinity) < HME_GENERATE_GAP_MS)
+      throw new Refused("wait a moment");
     hmeGeneratedAt.set(at.tabId, now());
     const address = await env.hme.generate().catch((e) => {
       hmeSession = undefined;
@@ -267,10 +319,13 @@ export function createRouter(env: RouterEnv) {
   async function reserveAlias(at: Where): Promise<Response> {
     if (!env.hme) throw new Refused("Hide My Email is not available");
     const pending = hmePending.get(at.tabId);
-    if (!pending || now() - pending.at > HME_PENDING_TTL_MS) throw new Refused("no address to use, choose Hide My Email again");
+    if (!pending || now() - pending.at > HME_PENDING_TTL_MS)
+      throw new Refused("no address to use, choose Hide My Email again");
     // shown to one frame of one site; a navigation or another frame can't claim it
-    if (pending.frameId !== at.frameId || pending.host !== at.host) throw new Refused("address shown for another page");
-    if (now() - (hmeAt.get(at.tabId) ?? -Infinity) < HME_COOLDOWN_MS) throw new Refused("wait a moment before creating another address");
+    if (pending.frameId !== at.frameId || pending.host !== at.host)
+      throw new Refused("address shown for another page");
+    if (now() - (hmeAt.get(at.tabId) ?? -Infinity) < HME_COOLDOWN_MS)
+      throw new Refused("wait a moment before creating another address");
     hmeAt.set(at.tabId, now());
     hmePending.delete(at.tabId);
     await env.hme.reserve(pending.address, at.host, `Generated through ${env.appName}`);
@@ -290,7 +345,12 @@ export function createRouter(env: RouterEnv) {
         return { ok: true, status: status() };
       case "logins": {
         const at = await activeFrame();
-        return { ok: true, status: status(), host: at.host, logins: await client.getLoginNames(at.tabId, at.host) };
+        return {
+          ok: true,
+          status: status(),
+          host: at.host,
+          logins: await client.getLoginNames(at.tabId, at.host),
+        };
       }
       case "fill":
         // the tab may have navigated since the list was shown; query and pin to where it is now
@@ -300,14 +360,20 @@ export function createRouter(env: RouterEnv) {
       case "fillCode": {
         const at = await activeFrame();
         const code = await resolveCode(at, req.id);
-        const res = await env.sendToFrame(at.tabId, at.frameId, { type: "fillCode", expectedHost: at.host, code });
+        const res = await env.sendToFrame(at.tabId, at.frameId, {
+          type: "fillCode",
+          expectedHost: at.host,
+          code,
+        });
         // shown in the popup only when no field took it, so the user can type it
         return { ok: true, status: status(), code: res?.filled ? undefined : code };
       }
       case "launch": {
         const tab = await env.activeTab();
         const url = webHost(tab?.url) ? tab!.url : undefined;
-        client.launchPasswordsApp(req.mode === "new" && url ? { newPasswordUrl: url } : url ? { searchUrl: url } : {});
+        client.launchPasswordsApp(
+          req.mode === "new" && url ? { newPasswordUrl: url } : url ? { searchUrl: url } : {},
+        );
         return { ok: true, status: status() };
       }
       case "hmeStatus": {
@@ -338,7 +404,12 @@ export function createRouter(env: RouterEnv) {
         {
           const logins = await client.getLoginNames(at.tabId, at.host);
           const picked = livePick(at);
-          return { ok: true, status: status(), logins, ...(picked && logins.some((l) => l.username === picked) ? { picked } : {}) };
+          return {
+            ok: true,
+            status: status(),
+            logins,
+            ...(picked && logins.some((l) => l.username === picked) ? { picked } : {}),
+          };
         }
       case "inlineFill":
         return fillLogin(at, String(req.username ?? ""));
@@ -355,7 +426,11 @@ export function createRouter(env: RouterEnv) {
         return listCodes(at);
       case "inlineFillCode": {
         const code = await resolveCode(at, Number(req.id));
-        const res = await env.sendToFrame(at.tabId, at.frameId, { type: "fillCode", expectedHost: at.host, code });
+        const res = await env.sendToFrame(at.tabId, at.frameId, {
+          type: "fillCode",
+          expectedHost: at.host,
+          code,
+        });
         if (!res?.filled) throw new Refused(res?.error ?? "no code field to fill");
         return { ok: true, status: status() };
       }
@@ -367,7 +442,14 @@ export function createRouter(env: RouterEnv) {
         return { ok: true, status: status() };
       }
       case "offerSave": {
-        const save = { at: now(), host: at.host, frameId: at.frameId, username: String(req.username ?? "").trim() || takeIdStep(at), password: String(req.password ?? ""), isNew: !!req.isNew };
+        const save = {
+          at: now(),
+          host: at.host,
+          frameId: at.frameId,
+          username: String(req.username ?? "").trim() || takeIdStep(at),
+          password: String(req.password ?? ""),
+          isNew: !!req.isNew,
+        };
         if (!save.password) throw new Refused("no password");
         if (req.afterSignIn) heldSaves.set(at.tabId, save);
         else await saveLogin(at.tabId, save);
@@ -394,7 +476,10 @@ export function createRouter(env: RouterEnv) {
     }
   }
 
-  async function saveLogin(tabId: number, save: { host: string; username: string; password: string; isNew: boolean }): Promise<void> {
+  async function saveLogin(
+    tabId: number,
+    save: { host: string; username: string; password: string; isNew: boolean },
+  ): Promise<void> {
     // a locked session can't save; the user hasn't been asked for anything yet, so drop it
     if (!client.ready) return;
     let username = save.username;
@@ -414,7 +499,8 @@ export function createRouter(env: RouterEnv) {
     const held = heldSaves.get(tabId);
     if (!held) return;
     if (now() - held.at >= SAVE_HOLD_MS) return void heldSaves.delete(tabId);
-    const ask = (frameId: number) => env.sendToFrame(tabId, frameId, { type: "signInCheck" }).catch(() => undefined);
+    const ask = (frameId: number) =>
+      env.sendToFrame(tabId, frameId, { type: "signInCheck" }).catch(() => undefined);
     const frames = [...new Set([0, held.frameId])];
     let answers = await Promise.all(frames.map(ask));
     // the content script can start just after the load completes
@@ -432,7 +518,10 @@ export function createRouter(env: RouterEnv) {
   }
 
   /** Answers one message, or `undefined` when it isn't ours to answer. */
-  const handle = async function handle(msg: unknown, sender: Sender): Promise<Response | undefined> {
+  const handle = async function handle(
+    msg: unknown,
+    sender: Sender,
+  ): Promise<Response | undefined> {
     if (sender.id !== env.extensionId || typeof msg !== "object" || msg === null) return undefined;
     const req = msg as Request;
     // the popup can also be opened as a tab, so it's told apart by its URL alone

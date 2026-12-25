@@ -27,7 +27,12 @@ export function addressesForSite(emails: readonly HmeEmail[], host: string): str
   const site = siteOf(host);
   if (!site) return [];
   return emails
-    .filter((e) => e?.isActive === true && typeof e.hme === "string" && (siteOf(e.label) === site || siteOf(e.domain) === site))
+    .filter(
+      (e) =>
+        e?.isActive === true &&
+        typeof e.hme === "string" &&
+        (siteOf(e.label) === site || siteOf(e.domain) === site),
+    )
     .sort((a, b) => (b.createTimestamp || 0) - (a.createTimestamp || 0))
     .slice(0, MAX_ADDRESSES)
     .map((e) => e.hme);

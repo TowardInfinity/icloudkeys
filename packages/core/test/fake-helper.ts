@@ -49,7 +49,9 @@ export class FakeHelper {
   readonly received: HelperMessage[] = [];
   private onMsg: (m: HelperMessage) => void = () => {};
   private onDisc: (r: DisconnectReason) => void = () => {};
-  private challenge: { tid: string; A: bigint; b: bigint; B: bigint; salt: Bytes; v: bigint } | undefined;
+  private challenge:
+    | { tid: string; A: bigint; b: bigint; B: bigint; salt: Bytes; v: bigint }
+    | undefined;
   private key: CryptoKey | undefined;
   private tid = "";
 
@@ -90,7 +92,14 @@ export class FakeHelper {
     switch (m.cmd) {
       case 14:
         if (this.silent) return undefined;
-        return { cmd: 14, capabilities: { shouldUseBase64: this.base64, secretSessionVersion: 1, ...this.capabilities } };
+        return {
+          cmd: 14,
+          capabilities: {
+            shouldUseBase64: this.base64,
+            secretSessionVersion: 1,
+            ...this.capabilities,
+          },
+        };
       case 2:
         return m.msg.QID === "m0" ? this.hello(m) : this.verify(m);
       case 4:
@@ -106,14 +115,22 @@ export class FakeHelper {
   private async hello(m: HelperMessage): Promise<HelperMessage> {
     const pake = JSON.parse(bytesToUtf8(base64ToBytes(m.msg.PAKE)));
     const salt = randomBytes(16);
-    const x = bytesToBigInt(await sha256(salt, await sha256(utf8ToBytes(pake.TID + ":" + this.pin))));
+    const x = bytesToBigInt(
+      await sha256(salt, await sha256(utf8ToBytes(pake.TID + ":" + this.pin))),
+    );
     const v = powmod(g, x, N);
     const k = bytesToBigInt(await sha256(bigIntToBytes(N), padBytes(bigIntToBytes(g), 384)));
     const b = bytesToBigInt(randomBytes(32));
     const B = mod(k * v + powmod(g, b, N), N);
     this.challenge = { tid: pake.TID, A: bytesToBigInt(this.de(pake.A)), b, B, salt, v };
     this.key = undefined;
-    return this.pake(m.cmd, { TID: pake.TID, MSG: 1, B: this.ser(bigIntToBytes(B)), s: this.ser(salt), PROTO: 1 });
+    return this.pake(m.cmd, {
+      TID: pake.TID,
+      MSG: 1,
+      B: this.ser(bigIntToBytes(B)),
+      s: this.ser(salt),
+      PROTO: 1,
+    });
   }
 
   private async verify(m: HelperMessage): Promise<HelperMessage> {
@@ -128,9 +145,20 @@ export class FakeHelper {
     const K = padBytes(await sha256(bigIntToBytes(S)), 32);
     const hN = await sha256(bigIntToBytes(N));
     const hg = await sha256(padBytes(bigIntToBytes(g), 384));
-    const M = await sha256(hN.map((x, i) => x ^ hg[i]!), await sha256(utf8ToBytes(c.tid)), c.salt, Ab, Bb, K);
-    if (bytesToHex(M) !== bytesToHex(this.de(pake.M))) return this.pake(m.cmd, { TID: c.tid, MSG: 3, ErrCode: 1 });
-    this.key = await crypto.subtle.importKey("raw", K.slice(0, 16), "AES-GCM", false, ["encrypt", "decrypt"]);
+    const M = await sha256(
+      hN.map((x, i) => x ^ hg[i]!),
+      await sha256(utf8ToBytes(c.tid)),
+      c.salt,
+      Ab,
+      Bb,
+      K,
+    );
+    if (bytesToHex(M) !== bytesToHex(this.de(pake.M)))
+      return this.pake(m.cmd, { TID: c.tid, MSG: 3, ErrCode: 1 });
+    this.key = await crypto.subtle.importKey("raw", K.slice(0, 16), "AES-GCM", false, [
+      "encrypt",
+      "decrypt",
+    ]);
     this.tid = c.tid;
     const hamk = await sha256(Ab, M, K);
     return this.pake(m.cmd, { TID: c.tid, MSG: 3, ErrCode: 0, HAMK: this.ser(hamk) });
@@ -143,7 +171,11 @@ export class FakeHelper {
     // requests are ciphertext+tag || iv
     const iv = data.slice(data.length - 16);
     const req = JSON.parse(
-      bytesToUtf8(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, this.key, data.slice(0, -16)))),
+      bytesToUtf8(
+        new Uint8Array(
+          await crypto.subtle.decrypt({ name: "AES-GCM", iv }, this.key, data.slice(0, -16)),
+        ),
+      ),
     );
     this.requests.push(req);
     const logins = this.vault[req.URL] ?? [];
@@ -153,22 +185,35 @@ export class FakeHelper {
       if (this.slowSave) return undefined;
       res = { STATUS: 0 };
     } else if (m.cmd === 16 || m.cmd === 17) {
-      const entries = this.codes.map((c) => (m.cmd === 16 && c.source === "totp" ? { ...c, code: undefined } : c));
-      res = entries.length ? { STATUS: 0, Entries: entries, RequiresUserAuthenticationToFill: true } : { STATUS: 3 };
+      const entries = this.codes.map((c) =>
+        m.cmd === 16 && c.source === "totp" ? { ...c, code: undefined } : c,
+      );
+      res = entries.length
+        ? { STATUS: 0, Entries: entries, RequiresUserAuthenticationToFill: true }
+        : { STATUS: 3 };
     } else if (m.cmd === 4) {
       res = logins.length
         ? { STATUS: 0, Entries: logins.map((l) => ({ USR: l.username, sites: [req.URL] })) }
         : { STATUS: 3 };
     } else {
       const hit = logins.find((l) => l.username === req.USR);
-      res = hit ? { STATUS: 0, Entries: [{ USR: hit.username, PWD: hit.password, sites: [req.URL] }] } : { STATUS: 3 };
+      res = hit
+        ? { STATUS: 0, Entries: [{ USR: hit.username, PWD: hit.password, sites: [req.URL] }] }
+        : { STATUS: 3 };
     }
     // replies are iv || ciphertext+tag
     const riv = randomBytes(16);
     const ct = new Uint8Array(
-      await crypto.subtle.encrypt({ name: "AES-GCM", iv: riv }, this.key, utf8ToBytes(JSON.stringify(res))),
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: riv },
+        this.key,
+        utf8ToBytes(JSON.stringify(res)),
+      ),
     );
-    return { cmd: m.cmd, payload: { SMSG: JSON.stringify({ TID: this.tid, SDATA: this.ser(concatBytes(riv, ct)) }) } };
+    return {
+      cmd: m.cmd,
+      payload: { SMSG: JSON.stringify({ TID: this.tid, SDATA: this.ser(concatBytes(riv, ct)) }) },
+    };
   }
 
   private pake(cmd: number, obj: object): HelperMessage {

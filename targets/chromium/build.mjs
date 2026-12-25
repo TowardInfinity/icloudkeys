@@ -2,7 +2,7 @@
 // content script is a separate IIFE build; the popup and service worker are ES modules.
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build } from "vite-plus";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const outDir = here("./dist");
@@ -20,8 +20,16 @@ await build({
     emptyOutDir: true,
     target: "chrome120",
     rollupOptions: {
-      input: { popup: here("./src/popup.html"), options: here("./src/options.html"), background: here("./src/background.ts") },
-      output: { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "[name][extname]" },
+      input: {
+        popup: here("./src/popup.html"),
+        options: here("./src/options.html"),
+        background: here("./src/background.ts"),
+      },
+      output: {
+        entryFileNames: "[name].js",
+        chunkFileNames: "[name].js",
+        assetFileNames: "[name][extname]",
+      },
     },
   },
 });
@@ -33,7 +41,12 @@ await build({
     outDir,
     emptyOutDir: false,
     target: "chrome120",
-    lib: { entry: here("./src/content.ts"), formats: ["iife"], name: "icloudkeysContent", fileName: () => "content.js" },
+    lib: {
+      entry: here("./src/content.ts"),
+      formats: ["iife"],
+      name: "icloudkeysContent",
+      fileName: () => "content.js",
+    },
   },
 });
 
@@ -45,7 +58,12 @@ await build({
     outDir,
     emptyOutDir: false,
     target: "chrome120",
-    lib: { entry: here("./src/passkeys.ts"), formats: ["iife"], name: "icloudkeysPasskeys", fileName: () => "passkeys.js" },
+    lib: {
+      entry: here("./src/passkeys.ts"),
+      formats: ["iife"],
+      name: "icloudkeysPasskeys",
+      fileName: () => "passkeys.js",
+    },
   },
 });
 
@@ -56,14 +74,20 @@ const manifest = {
   manifest_version: 3,
   name: NAME,
   version: pkg.version ?? "0.1.0",
-  description: "Apple Passwords (iCloud Keychain) and Hide My Email for Chromium browsers on macOS. Not affiliated with Apple.",
+  description:
+    "Apple Passwords (iCloud Keychain) and Hide My Email for Chromium browsers on macOS. Not affiliated with Apple.",
   key,
   background: { service_worker: "background.js", type: "module" },
   icons,
   action: { default_popup: "popup.html", default_title: NAME, default_icon: icons },
   options_ui: { page: "options.html", open_in_tab: false },
   content_scripts: [
-    { matches: ["http://*/*", "https://*/*"], js: ["content.js"], run_at: "document_idle", all_frames: true },
+    {
+      matches: ["http://*/*", "https://*/*"],
+      js: ["content.js"],
+      run_at: "document_idle",
+      all_frames: true,
+    },
   ],
   // header rewrites for Hide My Email; scoped to our own requests in packages/hme/src/dnr.ts
   permissions: ["nativeMessaging", "declarativeNetRequestWithHostAccess", "storage", "scripting"],

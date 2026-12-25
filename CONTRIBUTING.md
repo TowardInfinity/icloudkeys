@@ -27,6 +27,7 @@ Thank you for your interest in contributing! iCloudKeys is an open-source client
 
 2. Run typechecks and tests:
    ```sh
+   pnpm check
    pnpm typecheck
    pnpm test
    cd native && cargo test

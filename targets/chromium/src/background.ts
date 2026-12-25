@@ -24,12 +24,17 @@ const client = new PasswordsClient({ connect: connectNative });
 
 // session rules are dropped on browser restart, so install them on every worker start
 void chrome.declarativeNetRequest
-  .updateSessionRules({ removeRuleIds: [1, 2], addRules: dnrRules(chrome.runtime.id) as chrome.declarativeNetRequest.Rule[] })
+  .updateSessionRules({
+    removeRuleIds: [1, 2],
+    addRules: dnrRules(chrome.runtime.id) as chrome.declarativeNetRequest.Rule[],
+  })
   .catch((e) => console.warn(`${NAME}: Hide My Email header rules not installed`, e));
 
 // the setting is the source of truth; the registration follows it on every worker start and change
 const syncPasskeys = (hide: boolean) =>
-  setPasskeyHiding(hide).catch((e) => console.warn(`${NAME}: passkey suggestions setting not applied`, e));
+  setPasskeyHiding(hide).catch((e) =>
+    console.warn(`${NAME}: passkey suggestions setting not applied`, e),
+  );
 void loadSettings().then((s) => syncPasskeys(s.hideBrowserPasskeys));
 onSettingsChange((s) => void syncPasskeys(s.hideBrowserPasskeys));
 
@@ -57,7 +62,9 @@ const handle = createRouter({
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   setIcon(unlocked) {
     const variant = unlocked ? "icon" : "icon-locked";
-    void chrome.action.setIcon({ path: { 16: `icons/${variant}-16.png`, 32: `icons/${variant}-32.png` } }).catch(() => {});
+    void chrome.action
+      .setIcon({ path: { 16: `icons/${variant}-16.png`, 32: `icons/${variant}-32.png` } })
+      .catch(() => {});
   },
 });
 

@@ -24,9 +24,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     },
@@ -36,9 +34,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     }
@@ -68,9 +64,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     },
@@ -80,9 +74,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     }
@@ -112,9 +104,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     },
@@ -124,9 +114,7 @@
       "Entries": [
         {
           "USR": "alice@example.com",
-          "sites": [
-            "example.com"
-          ]
+          "sites": ["example.com"]
         }
       ]
     }

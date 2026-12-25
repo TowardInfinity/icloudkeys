@@ -2,7 +2,7 @@
 // the answers go. Runs the router against the fake helper, with no browser.
 
 import { PasswordsClient } from "@icloudkeys/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { FakeHelper } from "../../../packages/core/test/fake-helper.ts";
 import type { ToContent } from "../src/messages.ts";
 import { createRouter, webHost, type Sender } from "../src/router.ts";
@@ -11,7 +11,14 @@ const EXT = "pejdijmoenmkgeppbflobdenhhabjlaj";
 const POPUP = `chrome-extension://${EXT}/popup.html`;
 
 async function setup(
-  opts: { aliases?: unknown[]; unlocked?: boolean; codes?: boolean; setIcon?: (unlocked: boolean) => void; loginShown?: boolean; watching?: boolean } = {},
+  opts: {
+    aliases?: unknown[];
+    unlocked?: boolean;
+    codes?: boolean;
+    setIcon?: (unlocked: boolean) => void;
+    loginShown?: boolean;
+    watching?: boolean;
+  } = {},
 ) {
   const helper = new FakeHelper({
     "example.com": [{ username: "alice", password: "hunter2" }],
@@ -33,8 +40,18 @@ async function setup(
     await client.verifyPin(helper.pin);
   }
   const sent: { tabId: number; frameId: number; msg: ToContent }[] = [];
-  const hme = { session: vi.fn(async () => ({ available: true })), generate: vi.fn(async () => "abc@icloud.com"), reserve: vi.fn(async () => ({}) as any),
-    list: vi.fn(async () => ({ hmeEmails: opts.aliases ?? [ALIAS_HERE, ALIAS_ELSEWHERE], forwardToEmails: [], selectedForwardTo: "" }) as any),
+  const hme = {
+    session: vi.fn(async () => ({ available: true })),
+    generate: vi.fn(async () => "abc@icloud.com"),
+    reserve: vi.fn(async () => ({}) as any),
+    list: vi.fn(
+      async () =>
+        ({
+          hmeEmails: opts.aliases ?? [ALIAS_HERE, ALIAS_ELSEWHERE],
+          forwardToEmails: [],
+          selectedForwardTo: "",
+        }) as any,
+    ),
   };
   const handle = createRouter({
     client,
@@ -47,7 +64,8 @@ async function setup(
     activeTab: async () => ({ id: 1, url: "https://example.com/login" }),
     sendToFrame: async (tabId, frameId, msg) => {
       sent.push({ tabId, frameId, msg });
-      if (msg.type === "signInCheck") return { filled: false, loginShown: opts.loginShown, watching: opts.watching };
+      if (msg.type === "signInCheck")
+        return { filled: false, loginShown: opts.loginShown, watching: opts.watching };
       return { filled: true };
     },
   });
@@ -60,8 +78,20 @@ const page = (url = "https://example.com/login", frameId = 0, tabUrl = url): Sen
   frameId,
   tab: { id: 1, url: tabUrl },
 });
-const ALIAS_HERE = { hme: "here@icloud.com", label: "example.com", domain: "", isActive: true, createTimestamp: 1 };
-const ALIAS_ELSEWHERE = { hme: "elsewhere@icloud.com", label: "other-site.com", domain: "", isActive: true, createTimestamp: 2 };
+const ALIAS_HERE = {
+  hme: "here@icloud.com",
+  label: "example.com",
+  domain: "",
+  isActive: true,
+  createTimestamp: 1,
+};
+const ALIAS_ELSEWHERE = {
+  hme: "elsewhere@icloud.com",
+  label: "other-site.com",
+  domain: "",
+  isActive: true,
+  createTimestamp: 2,
+};
 const popup: Sender = { id: EXT, url: POPUP };
 
 describe("Hide My Email addresses already made", () => {
@@ -77,14 +107,21 @@ describe("Hide My Email addresses already made", () => {
 
   it("decides the site from the asking frame, never from the message", async () => {
     const { handle } = await setup();
-    const res = await handle({ type: "hmeAddresses", host: "example.com" } as any, page("https://evil.example/"));
+    const res = await handle(
+      { type: "hmeAddresses", host: "example.com" } as any,
+      page("https://evil.example/"),
+    );
     expect(res).toMatchObject({ ok: true, addresses: [] });
-    expect(await handle({ type: "hmeAddresses" }, page("https://example.com/", 3))).toMatchObject({ addresses: ["here@icloud.com"] });
+    expect(await handle({ type: "hmeAddresses" }, page("https://example.com/", 3))).toMatchObject({
+      addresses: ["here@icloud.com"],
+    });
   });
 
   it("refuses an insecure page", async () => {
     const { handle, hme } = await setup();
-    expect(await handle({ type: "hmeAddresses" }, page("http://example.com/"))).toMatchObject({ ok: false });
+    expect(await handle({ type: "hmeAddresses" }, page("http://example.com/"))).toMatchObject({
+      ok: false,
+    });
     expect(list(hme)).not.toHaveBeenCalled();
   });
 
@@ -106,8 +143,14 @@ describe("Hide My Email addresses already made", () => {
 
   it("shares one request between frames asking at once", async () => {
     const { handle, hme } = await setup();
-    const answers = await Promise.all([handle({ type: "hmeAddresses" }, page()), handle({ type: "hmeAddresses" }, page("https://example.com/", 3))]);
-    expect(answers).toMatchObject([{ addresses: ["here@icloud.com"] }, { addresses: ["here@icloud.com"] }]);
+    const answers = await Promise.all([
+      handle({ type: "hmeAddresses" }, page()),
+      handle({ type: "hmeAddresses" }, page("https://example.com/", 3)),
+    ]);
+    expect(answers).toMatchObject([
+      { addresses: ["here@icloud.com"] },
+      { addresses: ["here@icloud.com"] },
+    ]);
     expect(list(hme)).toHaveBeenCalledTimes(1);
   });
 
@@ -116,19 +159,27 @@ describe("Hide My Email addresses already made", () => {
     await handle({ type: "hmeAddresses" }, page());
     hme.session.mockResolvedValue({ available: false, reason: "not-signed-in" } as any);
     advance(6 * 60_000);
-    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({ ok: true, addresses: [] });
+    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({
+      ok: true,
+      addresses: [],
+    });
     expect(list(hme)).toHaveBeenCalledTimes(1);
   });
 
   it("answers with nothing when the list fails, retries later, and leaves logins working", async () => {
     const { handle, hme, advance } = await setup();
     list(hme).mockRejectedValueOnce(new Error("offline"));
-    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({ ok: true, addresses: [] });
+    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({
+      ok: true,
+      addresses: [],
+    });
     expect(await handle({ type: "inlineLogins" }, page())).toMatchObject({ ok: true });
     await handle({ type: "hmeAddresses" }, page());
     expect(list(hme)).toHaveBeenCalledTimes(1);
     advance(31_000);
-    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({ addresses: ["here@icloud.com"] });
+    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({
+      addresses: ["here@icloud.com"],
+    });
   });
 
   it("reads the list again after an address is made, ignoring an answer already on its way", async () => {
@@ -142,8 +193,14 @@ describe("Hide My Email addresses already made", () => {
     release({ hmeEmails: [], forwardToEmails: [], selectedForwardTo: "" });
     await stale;
     advance(1);
-    list(hme).mockResolvedValueOnce({ hmeEmails: [{ ...ALIAS_HERE, hme: "abc@icloud.com" }], forwardToEmails: [], selectedForwardTo: "" } as any);
-    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({ addresses: ["abc@icloud.com"] });
+    list(hme).mockResolvedValueOnce({
+      hmeEmails: [{ ...ALIAS_HERE, hme: "abc@icloud.com" }],
+      forwardToEmails: [],
+      selectedForwardTo: "",
+    } as any);
+    expect(await handle({ type: "hmeAddresses" }, page())).toMatchObject({
+      addresses: ["abc@icloud.com"],
+    });
   });
 });
 
@@ -157,7 +214,10 @@ describe("who may ask", () => {
     "refuses the popup-only %s from a page",
     async (type) => {
       const { handle } = await setup();
-      const res = await handle({ type, pin: "424242", username: "alice", id: 0, mode: "search" }, page());
+      const res = await handle(
+        { type, pin: "424242", username: "alice", id: 0, mode: "search" },
+        page(),
+      );
       expect(res).toMatchObject({ ok: false, error: "forbidden" });
     },
   );
@@ -165,7 +225,10 @@ describe("who may ask", () => {
   it("refuses page requests from non-HTTPS frames", async () => {
     const { handle, helper } = await setup();
     for (const type of ["inlineLogins", "inlineFill", "inlineCodes", "offerSave"]) {
-      const res = await handle({ type, username: "alice", password: "x", isNew: false }, page("http://example.com/"));
+      const res = await handle(
+        { type, username: "alice", password: "x", isNew: false },
+        page("http://example.com/"),
+      );
       expect(res).toMatchObject({ ok: false, error: "not a secure page" });
     }
     expect(helper.saved).toEqual([]);
@@ -234,22 +297,31 @@ describe("inline fill", () => {
     await handle({ type: "inlinePick", username: "alice" }, page());
     const otherTab = { ...page(), tab: { id: 2, url: "https://example.com/login" } };
     expect(await handle({ type: "inlineCodes" }, otherTab)).not.toHaveProperty("picked");
-    expect(await handle({ type: "inlineCodes" }, page("https://other.example.org/"))).not.toHaveProperty("picked");
+    expect(
+      await handle({ type: "inlineCodes" }, page("https://other.example.org/")),
+    ).not.toHaveProperty("picked");
     advance(10 * 60_000);
     expect(await handle({ type: "inlineCodes" }, page())).not.toHaveProperty("picked");
   });
 
   it("files a pick under the sender's host, whatever the message says", async () => {
     const { handle } = await setup({ codes: true });
-    await handle({ type: "inlinePick", username: "alice", host: "evil.example", url: "https://evil.example/" }, page());
-    expect(await handle({ type: "inlineCodes" }, page("https://evil.example/"))).not.toHaveProperty("picked");
+    await handle(
+      { type: "inlinePick", username: "alice", host: "evil.example", url: "https://evil.example/" },
+      page(),
+    );
+    expect(await handle({ type: "inlineCodes" }, page("https://evil.example/"))).not.toHaveProperty(
+      "picked",
+    );
     expect(await handle({ type: "inlineCodes" }, page())).toMatchObject({ picked: "alice" });
   });
 
   it("doesn't carry a picked account to another host or name an account not saved here", async () => {
     const { handle } = await setup();
     await handle({ type: "inlinePick", username: "alice" }, page());
-    expect(await handle({ type: "inlineLogins" }, page("https://other.example.org/"))).not.toHaveProperty("picked");
+    expect(
+      await handle({ type: "inlineLogins" }, page("https://other.example.org/")),
+    ).not.toHaveProperty("picked");
     await handle({ type: "inlinePick", username: "mallory" }, page());
     expect(await handle({ type: "inlineLogins" }, page())).not.toHaveProperty("picked");
   });
@@ -258,13 +330,27 @@ describe("inline fill", () => {
     const { handle, sent } = await setup();
     // a page naming another host in the message gets nothing for it
     const res = await handle(
-      { type: "inlineFill", username: "frame-user", host: "evil.example", url: "https://evil.example/" },
+      {
+        type: "inlineFill",
+        username: "frame-user",
+        host: "evil.example",
+        url: "https://evil.example/",
+      },
       page("https://login.example.com/embed", 7, "https://example.com/"),
     );
     expect(res).toMatchObject({ ok: true });
     expect(JSON.stringify(res)).not.toContain("frame-pw");
     expect(sent).toEqual([
-      { tabId: 1, frameId: 7, msg: { type: "fill", expectedHost: "login.example.com", username: "frame-user", password: "frame-pw" } },
+      {
+        tabId: 1,
+        frameId: 7,
+        msg: {
+          type: "fill",
+          expectedHost: "login.example.com",
+          username: "frame-user",
+          password: "frame-pw",
+        },
+      },
     ]);
   });
 
@@ -277,14 +363,27 @@ describe("inline fill", () => {
 
   it("answers locked with no logins rather than an error", async () => {
     const { handle } = await setup({ unlocked: false });
-    expect(await handle({ type: "inlineLogins" }, page())).toMatchObject({ ok: true, logins: [], status: { state: "needs_pin" } });
+    expect(await handle({ type: "inlineLogins" }, page())).toMatchObject({
+      ok: true,
+      logins: [],
+      status: { state: "needs_pin" },
+    });
   });
 });
 
 describe("saving", () => {
   it("saves under the sender's host, whatever the message claims", async () => {
     const { handle, helper } = await setup();
-    await handle({ type: "offerSave", username: "bob", password: "pw1", isNew: false, url: "https://evil.example/" }, page());
+    await handle(
+      {
+        type: "offerSave",
+        username: "bob",
+        password: "pw1",
+        isNew: false,
+        url: "https://evil.example/",
+      },
+      page(),
+    );
     expect(helper.saved).toEqual([{ host: "example.com", username: "bob", password: "pw1" }]);
   });
 
@@ -297,16 +396,23 @@ describe("saving", () => {
   it("gives a two-step login's save the id typed on the page before", async () => {
     const { handle, helper } = await setup();
     await handle({ type: "inlineIdStep", username: "new@example.com" }, page());
-    await handle({ type: "offerSave", username: "", password: "pw", isNew: false, afterSignIn: true }, page());
+    await handle(
+      { type: "offerSave", username: "", password: "pw", isNew: false, afterSignIn: true },
+      page(),
+    );
     await handle({ type: "signInOutcome", ok: true }, page());
-    expect(helper.saved).toEqual([{ host: "example.com", username: "new@example.com", password: "pw" }]);
+    expect(helper.saved).toEqual([
+      { host: "example.com", username: "new@example.com", password: "pw" },
+    ]);
   });
 
   it("gives a multi-page sign-up's new password the email from the page before", async () => {
     const { handle, helper } = await setup();
     await handle({ type: "inlineIdStep", username: "new@example.com" }, page());
     await handle({ type: "offerSave", username: "", password: "pw", isNew: true }, page());
-    expect(helper.saved).toEqual([{ host: "example.com", username: "new@example.com", password: "pw" }]);
+    expect(helper.saved).toEqual([
+      { host: "example.com", username: "new@example.com", password: "pw" },
+    ]);
   });
 
   it("uses a submitted id for one save only", async () => {
@@ -340,11 +446,20 @@ describe("saving", () => {
   it("doesn't carry a typed id to another site", async () => {
     const { handle, helper } = await setup();
     await handle({ type: "inlineIdStep", username: "new@example.com" }, page());
-    await handle({ type: "offerSave", username: "", password: "pw", isNew: true }, page("https://other.example/login"));
+    await handle(
+      { type: "offerSave", username: "", password: "pw", isNew: true },
+      page("https://other.example/login"),
+    );
     expect(helper.saved.at(-1)?.username).not.toBe("new@example.com");
   });
 
-  const typed = { type: "offerSave", username: "bob", password: "pw1", isNew: false, afterSignIn: true };
+  const typed = {
+    type: "offerSave",
+    username: "bob",
+    password: "pw1",
+    isNew: false,
+    afterSignIn: true,
+  };
 
   it("holds a typed password until the sign-in is reported working", async () => {
     const { handle, helper } = await setup();
@@ -372,7 +487,10 @@ describe("saving", () => {
   });
 
   it("saves after a navigation only when the new page shows no login", async () => {
-    for (const [loginShown, saves] of [[false, 1], [true, 0]] as const) {
+    for (const [loginShown, saves] of [
+      [false, 1],
+      [true, 0],
+    ] as const) {
       const { handle, helper } = await setup({ loginShown });
       await handle(typed, page());
       await handle.tabLoaded(1);
@@ -393,7 +511,9 @@ describe("saving", () => {
 
   it("drops saves while locked", async () => {
     const { handle, helper } = await setup({ unlocked: false });
-    expect(await handle({ type: "offerSave", username: "bob", password: "pw", isNew: false }, page())).toMatchObject({ ok: true });
+    expect(
+      await handle({ type: "offerSave", username: "bob", password: "pw", isNew: false }, page()),
+    ).toMatchObject({ ok: true });
     expect(helper.saved).toEqual([]);
   });
 });
@@ -402,11 +522,21 @@ describe("one-time codes", () => {
   it("lists codes by id only and fills the value into the asking frame", async () => {
     const { handle, sent } = await setup({ codes: true });
     const listed = await handle({ type: "inlineCodes" }, page("https://example.com/2fa", 3));
-    expect(listed).toMatchObject({ ok: true, codes: [{ id: 0, source: "sms" }, { id: 1, source: "totp" }] });
+    expect(listed).toMatchObject({
+      ok: true,
+      codes: [
+        { id: 0, source: "sms" },
+        { id: 1, source: "totp" },
+      ],
+    });
     expect(JSON.stringify(listed)).not.toMatch(/111111|222222/);
 
     await handle({ type: "inlineFillCode", id: 1 }, page("https://example.com/2fa", 3));
-    expect(sent.at(-1)).toEqual({ tabId: 1, frameId: 3, msg: { type: "fillCode", expectedHost: "example.com", code: "222222" } });
+    expect(sent.at(-1)).toEqual({
+      tabId: 1,
+      frameId: 3,
+      msg: { type: "fillCode", expectedHost: "example.com", code: "222222" },
+    });
   });
 
   it("won't hand a code listed for one frame to another", async () => {
@@ -421,20 +551,38 @@ describe("one-time codes", () => {
     const { handle, advance } = await setup({ codes: true });
     await handle({ type: "inlineCodes" }, page());
     advance(2 * 60_000 + 1);
-    expect(await handle({ type: "inlineFillCode", id: 0 }, page())).toMatchObject({ ok: false, error: /expired/ });
+    expect(await handle({ type: "inlineFillCode", id: 0 }, page())).toMatchObject({
+      ok: false,
+      error: /expired/,
+    });
   });
 });
 
 describe("Hide My Email", () => {
-  const tab2: Sender = { id: EXT, url: "https://example.com/signup", frameId: 0, tab: { id: 2, url: "https://example.com/signup" } };
+  const tab2: Sender = {
+    id: EXT,
+    url: "https://example.com/signup",
+    frameId: 0,
+    tab: { id: 2, url: "https://example.com/signup" },
+  };
 
   it("creates only the address it showed, labelled with the sender's host", async () => {
     const { handle, hme, advance } = await setup();
-    expect(await handle({ type: "hmeGenerate" }, page())).toMatchObject({ ok: true, address: "abc@icloud.com" });
+    expect(await handle({ type: "hmeGenerate" }, page())).toMatchObject({
+      ok: true,
+      address: "abc@icloud.com",
+    });
     expect(hme.reserve).not.toHaveBeenCalled();
-    const res = await handle({ type: "hmeReserve", address: "victim@icloud.com", label: "spoofed" } as any, page());
+    const res = await handle(
+      { type: "hmeReserve", address: "victim@icloud.com", label: "spoofed" } as any,
+      page(),
+    );
     expect(res).toMatchObject({ ok: true, address: "abc@icloud.com" });
-    expect(hme.reserve).toHaveBeenCalledWith("abc@icloud.com", "example.com", "Generated through iCloudKeys");
+    expect(hme.reserve).toHaveBeenCalledWith(
+      "abc@icloud.com",
+      "example.com",
+      "Generated through iCloudKeys",
+    );
     // used up: a second Use creates nothing, even past the cooldown
     advance(10_001);
     expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({ ok: false });
@@ -442,7 +590,7 @@ describe("Hide My Email", () => {
   });
 
   it.each([
-    ["without a shown address", async (h: any) => undefined],
+    ["without a shown address", async (_h: any) => undefined],
     ["from another tab", async (h: any) => h({ type: "hmeGenerate" }, tab2)],
   ])("refuses Use %s", async (_name, before) => {
     const { handle, hme } = await setup();
@@ -454,10 +602,17 @@ describe("Hide My Email", () => {
   it("refuses Use after the tab moved to another site or frame, or the address went stale", async () => {
     const { handle, hme, advance } = await setup();
     await handle({ type: "hmeGenerate" }, page());
-    expect(await handle({ type: "hmeReserve" }, page("https://evil.example/"))).toMatchObject({ ok: false });
-    expect(await handle({ type: "hmeReserve" }, page("https://example.com/login", 3))).toMatchObject({ ok: false });
+    expect(await handle({ type: "hmeReserve" }, page("https://evil.example/"))).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await handle({ type: "hmeReserve" }, page("https://example.com/login", 3)),
+    ).toMatchObject({ ok: false });
     advance(5 * 60_000 + 1);
-    expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({ ok: false, error: /choose Hide My Email again/ });
+    expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({
+      ok: false,
+      error: /choose Hide My Email again/,
+    });
     expect(hme.reserve).not.toHaveBeenCalled();
   });
 
@@ -471,14 +626,20 @@ describe("Hide My Email", () => {
     await handle({ type: "hmeReserve" }, page());
     advance(2_001);
     await handle({ type: "hmeGenerate" }, page());
-    expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({ ok: false, error: /wait/ });
+    expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({
+      ok: false,
+      error: /wait/,
+    });
     advance(10_001);
     expect(await handle({ type: "hmeReserve" }, page())).toMatchObject({ ok: true });
   });
 
   it("no longer lets a page create an address in one step", async () => {
     const { handle, hme } = await setup();
-    expect(await handle({ type: "hmeCreate" }, page())).toMatchObject({ ok: false, error: "forbidden" });
+    expect(await handle({ type: "hmeCreate" }, page())).toMatchObject({
+      ok: false,
+      error: "forbidden",
+    });
     expect(hme.generate).not.toHaveBeenCalled();
   });
 });
@@ -486,16 +647,22 @@ describe("Hide My Email", () => {
 describe("Hide My Email availability", () => {
   it("checks the iCloud.com session once per interval and reports it in status", async () => {
     const { handle, hme, advance } = await setup();
-    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({ status: { canHideEmail: true } });
+    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({
+      status: { canHideEmail: true },
+    });
     await handle({ type: "inlineLogins" }, page());
     await handle({ type: "hmeStatus" }, popup);
     expect(hme.session).toHaveBeenCalledTimes(1);
     advance(5 * 60_000 + 1);
     hme.session.mockResolvedValueOnce({ available: false, reason: "not-signed-in" } as any);
-    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({ status: { canHideEmail: false, hmeNeedsSignIn: true } });
+    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({
+      status: { canHideEmail: false, hmeNeedsSignIn: true },
+    });
     // signing in to iCloud.com shows up within seconds, not minutes
     advance(30_001);
-    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({ status: { canHideEmail: true } });
+    expect(await handle({ type: "inlineStatus" }, page())).toMatchObject({
+      status: { canHideEmail: true },
+    });
   });
 });
 
@@ -505,7 +672,9 @@ describe("Hide My Email sign-in", () => {
     await handle({ type: "hmeStatus" }, popup);
     advance(5 * 60_000 + 1);
     hme.session.mockResolvedValueOnce({ available: false, reason: "not-signed-in" } as any);
-    expect(await handle({ type: "hmeStatus" }, popup)).toMatchObject({ hme: { available: false, reason: "not-signed-in" } });
+    expect(await handle({ type: "hmeStatus" }, popup)).toMatchObject({
+      hme: { available: false, reason: "not-signed-in" },
+    });
     advance(1_000);
     expect(await handle({ type: "hmeStatus" }, popup)).toMatchObject({ hme: { available: true } });
   });
@@ -518,7 +687,9 @@ describe("Hide My Email sign-in", () => {
     await handle({ type: "hmeStatus" }, popup);
     const calls = hme.session.mock.calls.length;
     advance(1_000);
-    expect(await handle({ type: "hmeStatus" }, popup)).toMatchObject({ hme: { available: false, reason: "rate-limited" } });
+    expect(await handle({ type: "hmeStatus" }, popup)).toMatchObject({
+      hme: { available: false, reason: "rate-limited" },
+    });
     expect(hme.session).toHaveBeenCalledTimes(calls);
   });
 });
@@ -527,12 +698,20 @@ describe("popup", () => {
   it("fills the active tab's top frame", async () => {
     const { handle, sent } = await setup();
     expect(await handle({ type: "fill", username: "alice" }, popup)).toMatchObject({ ok: true });
-    expect(sent).toEqual([{ tabId: 1, frameId: 0, msg: { type: "fill", expectedHost: "example.com", username: "alice", password: "hunter2" } }]);
+    expect(sent).toEqual([
+      {
+        tabId: 1,
+        frameId: 0,
+        msg: { type: "fill", expectedHost: "example.com", username: "alice", password: "hunter2" },
+      },
+    ]);
   });
 
   it("is recognised by URL even when opened as a tab", async () => {
     const { handle } = await setup();
-    expect(await handle({ type: "logins" }, { ...popup, tab: { id: 5, url: POPUP } })).toMatchObject({ ok: true });
+    expect(
+      await handle({ type: "logins" }, { ...popup, tab: { id: 5, url: POPUP } }),
+    ).toMatchObject({ ok: true });
   });
 });
 
@@ -540,9 +719,14 @@ describe("Open Passwords App from a page", () => {
   it("searches for the asking frame's own page, whatever the message says", async () => {
     const { handle, client } = await setup();
     const launch = vi.spyOn(client, "launchPasswordsApp");
-    await handle({ type: "inlineLaunch", searchUrl: "https://evil.example/" } as any, page("https://example.com/login"));
+    await handle(
+      { type: "inlineLaunch", searchUrl: "https://evil.example/" } as any,
+      page("https://example.com/login"),
+    );
     expect(launch).toHaveBeenCalledWith({ searchUrl: "https://example.com/login" });
-    expect(await handle({ type: "inlineLaunch" }, page("http://example.com/"))).toMatchObject({ ok: false });
+    expect(await handle({ type: "inlineLaunch" }, page("http://example.com/"))).toMatchObject({
+      ok: false,
+    });
     expect(launch).toHaveBeenCalledTimes(1);
   });
 });

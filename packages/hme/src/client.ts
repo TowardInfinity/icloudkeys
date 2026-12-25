@@ -41,8 +41,7 @@ export interface HmeClientOptions {
   setupUrl?: string;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 function isICloudUrl(raw: string): boolean {
   try {
@@ -73,9 +72,7 @@ export class HmeClient {
     } catch (e) {
       if (
         e instanceof HmeError &&
-        (e.code === "not-signed-in" ||
-          e.code === "no-icloud-plus" ||
-          e.code === "rate-limited")
+        (e.code === "not-signed-in" || e.code === "no-icloud-plus" || e.code === "rate-limited")
       ) {
         return { available: false, reason: e.code };
       }

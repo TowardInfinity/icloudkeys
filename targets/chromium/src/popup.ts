@@ -34,7 +34,12 @@ function showValue(id: "shown-code" | "alias", value: string): void {
   $(id === "alias" ? "alias-value" : "code-value").textContent = value;
 }
 
-function row(icon: Icon, label: string, detail: string, onClick: () => void): { li: HTMLLIElement; btn: HTMLButtonElement } {
+function row(
+  icon: Icon,
+  label: string,
+  detail: string,
+  onClick: () => void,
+): { li: HTMLLIElement; btn: HTMLButtonElement } {
   const li = document.createElement("li");
   const btn = document.createElement("button");
   btn.className = "row";
@@ -130,9 +135,23 @@ const HME_REASONS: Record<string, string> = {
 };
 
 function renderActions(canOpenNewPassword: boolean): void {
-  actions.append(row("app", "Open Passwords", "", () => void send({ type: "launch", mode: "search" }).then(() => window.close())).li);
+  actions.append(
+    row(
+      "app",
+      "Open Passwords",
+      "",
+      () => void send({ type: "launch", mode: "search" }).then(() => window.close()),
+    ).li,
+  );
   if (canOpenNewPassword) {
-    actions.append(row("plus", "New Password…", "", () => void send({ type: "launch", mode: "new" }).then(() => window.close())).li);
+    actions.append(
+      row(
+        "plus",
+        "New Password…",
+        "",
+        () => void send({ type: "launch", mode: "new" }).then(() => window.close()),
+      ).li,
+    );
   }
   let needsSignIn = false;
   const hme = row("mail", "Hide My Email", "", async () => {
@@ -182,6 +201,7 @@ $("settings").addEventListener("click", () => void chrome.runtime.openOptionsPag
 // ask for a code as soon as the popup opens while locked, as Apple's extension does
 void (async () => {
   let res = await send({ type: "status" });
-  if (res.ok && res.status.state === "needs_pin" && !res.status.hasChallenge) res = await send({ type: "pair" });
+  if (res.ok && res.status.state === "needs_pin" && !res.status.hasChallenge)
+    res = await send({ type: "pair" });
   await render(res);
 })();

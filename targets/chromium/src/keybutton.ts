@@ -70,7 +70,9 @@ export class KeyButton {
     if (!this.anchor.isConnected) return this.hide();
     const r = (this.beside?.isConnected ? this.beside : this.anchor).getBoundingClientRect();
     const view = this.host.ownerDocument.defaultView!;
-    const left = this.beside ? Math.min(r.right + 6, view.innerWidth - SIZE - 4) : r.right - SIZE - 6;
+    const left = this.beside
+      ? Math.min(r.right + 6, view.innerWidth - SIZE - 4)
+      : r.right - SIZE - 6;
     place(this.host, this.anchor, left, r.top + (r.height - SIZE) / 2);
   }
 }

@@ -51,10 +51,27 @@ const CSS = `
 
 // set inline with !important: a popover host otherwise takes UA popover styles, and the page can target the tag
 export const HOST_STYLE: Record<string, string> = {
-  position: "fixed", inset: "auto", margin: "0", padding: "0", border: "0", background: "transparent",
-  overflow: "visible", "z-index": "2147483647", display: "block", opacity: "1", visibility: "visible",
-  width: "auto", height: "auto", "max-width": "none", "max-height": "none", transform: "none", filter: "none",
-  "clip-path": "none", "pointer-events": "auto", "color-scheme": "light dark", contain: "none",
+  position: "fixed",
+  inset: "auto",
+  margin: "0",
+  padding: "0",
+  border: "0",
+  background: "transparent",
+  overflow: "visible",
+  "z-index": "2147483647",
+  display: "block",
+  opacity: "1",
+  visibility: "visible",
+  width: "auto",
+  height: "auto",
+  "max-width": "none",
+  "max-height": "none",
+  transform: "none",
+  filter: "none",
+  "clip-path": "none",
+  "pointer-events": "auto",
+  "color-scheme": "light dark",
+  contain: "none",
 };
 
 // header plus four and a half rows, the half row hinting that it scrolls
@@ -63,7 +80,10 @@ const MAX_HEIGHT = 26 + 4.5 * 45;
 const TRACK_MS = 5_000;
 
 /** Where the list is drawn: the topmost same-origin document, so an iframe doesn't clip it. */
-function drawingSurface(anchor: HTMLInputElement): { doc: Document; offset: () => { x: number; y: number } } {
+function drawingSurface(anchor: HTMLInputElement): {
+  doc: Document;
+  offset: () => { x: number; y: number };
+} {
   const frames: Element[] = [];
   let win: Window | null = anchor.ownerDocument.defaultView;
   try {
@@ -240,7 +260,13 @@ export class Dropdown {
   private repop(e: Event): void {
     const host = this.host;
     // another dialog or popover went into the top layer above us; go back on top
-    if (!host || e.target === host || (e as ToggleEvent).newState !== "open" || !host.matches(":popover-open")) return;
+    if (
+      !host ||
+      e.target === host ||
+      (e as ToggleEvent).newState !== "open" ||
+      !host.matches(":popover-open")
+    )
+      return;
     host.hidePopover();
     host.showPopover();
   }
@@ -254,7 +280,9 @@ export class Dropdown {
 
   private select(i: number): void {
     this.active = i;
-    this.rows.forEach(({ el }, j) => (j === i ? el.setAttribute("aria-selected", "true") : el.removeAttribute("aria-selected")));
+    this.rows.forEach(({ el }, j) =>
+      j === i ? el.setAttribute("aria-selected", "true") : el.removeAttribute("aria-selected"),
+    );
     this.rows[i]?.el.scrollIntoView({ block: "nearest" });
   }
 
@@ -312,14 +340,19 @@ export class Dropdown {
       e.stopImmediatePropagation();
       return;
     }
-    if (!path.includes(this.anchor as EventTarget) && deepFocused(path[0] ?? null) !== this.anchor) this.close();
+    if (!path.includes(this.anchor as EventTarget) && deepFocused(path[0] ?? null) !== this.anchor)
+      this.close();
   }
 }
 
 /** Whether the element stays put on screen while the page scrolls (it sits in something fixed or stuck). */
 function heldOnScreen(el: Element): boolean {
   const view = el.ownerDocument.defaultView!;
-  for (let n: Element | null = el; n; n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host ?? null)) {
+  for (
+    let n: Element | null = el;
+    n;
+    n = n.parentElement ?? (n.getRootNode() as ShadowRoot).host ?? null
+  ) {
     const p = view.getComputedStyle(n).position;
     if (p === "fixed" || p === "sticky") return true;
   }
@@ -346,7 +379,10 @@ export function place(host: HTMLElement, anchor: Element, left: number, top: num
 export function mount(host: HTMLElement, anchor: HTMLInputElement): void {
   // inside an open modal dialog, anything outside it is inert and can't be clicked
   const modal = anchor.closest("dialog");
-  (modal?.open && modal.ownerDocument === host.ownerDocument ? modal : host.ownerDocument.documentElement).append(host);
+  (modal?.open && modal.ownerDocument === host.ownerDocument
+    ? modal
+    : host.ownerDocument.documentElement
+  ).append(host);
   if ("showPopover" in host) {
     host.popover = "manual";
     host.showPopover();

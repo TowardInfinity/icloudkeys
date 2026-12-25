@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -p .",
-    "test": "node build.mjs && vitest run"
+    "test": "node build.mjs && vp test run"
   },
   "dependencies": {
     "@icloudkeys/classifier": "workspace:*",

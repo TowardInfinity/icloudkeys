@@ -17,9 +17,12 @@ if (credentials?.get) {
 }
 
 const PKC = globalThis.PublicKeyCredential as
-  | (typeof PublicKeyCredential & { getClientCapabilities?: () => Promise<Record<string, boolean>> })
+  | (typeof PublicKeyCredential & {
+      getClientCapabilities?: () => Promise<Record<string, boolean>>;
+    })
   | undefined;
-if (PKC?.isConditionalMediationAvailable) PKC.isConditionalMediationAvailable = () => Promise.resolve(false);
+if (PKC?.isConditionalMediationAvailable)
+  PKC.isConditionalMediationAvailable = () => Promise.resolve(false);
 if (PKC?.getClientCapabilities) {
   const capabilities = PKC.getClientCapabilities.bind(PKC);
   PKC.getClientCapabilities = async () => ({ ...(await capabilities()), conditionalGet: false });

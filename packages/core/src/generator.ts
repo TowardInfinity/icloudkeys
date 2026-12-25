@@ -5,7 +5,10 @@ const CONSONANTS = "bcdfghjkmnpqrstvwxz"; // no "l", too close to "1" and "I"
 const VOWELS = "aeiouy";
 
 /** Uniform in [0, n): rejection sampling, since `% n` alone favours small values. */
-function randomBelow(n: number, random = (b: Uint32Array<ArrayBuffer>) => crypto.getRandomValues(b)): number {
+function randomBelow(
+  n: number,
+  random = (b: Uint32Array<ArrayBuffer>) => crypto.getRandomValues(b),
+): number {
   const limit = Math.floor(0x1_0000_0000 / n) * n;
   const buf = new Uint32Array(1);
   for (;;) {
@@ -18,9 +21,17 @@ const pick = (set: string) => set[randomBelow(set.length)]!;
 
 /** e.g. "ruvwy1-gozfob-mudXep": 20 characters, about 71 bits. */
 export function strongPassword(): string {
-  const groups = Array.from({ length: 3 }, () => [CONSONANTS, VOWELS, CONSONANTS, CONSONANTS, VOWELS, CONSONANTS].map(pick));
+  const groups = Array.from({ length: 3 }, () =>
+    [CONSONANTS, VOWELS, CONSONANTS, CONSONANTS, VOWELS, CONSONANTS].map(pick),
+  );
   // the digit sits next to a hyphen or at the end, as in Apple's output
-  const slots = [[0, 5], [1, 0], [1, 5], [2, 0], [2, 5]] as const;
+  const slots = [
+    [0, 5],
+    [1, 0],
+    [1, 5],
+    [2, 0],
+    [2, 5],
+  ] as const;
   const [dg, dp] = slots[randomBelow(slots.length)]!;
   groups[dg]![dp] = String(randomBelow(10));
   let ug: number, up: number;
@@ -49,7 +60,13 @@ export function alphanumericPassword(length = 15): string {
 // passwordrules (https://developer.apple.com/password-rules/): sites state what they accept, and a
 // generated password that ignores it is rejected at signup.
 
-export type CharClass = "upper" | "lower" | "digit" | "special" | "ascii-printable" | { chars: string };
+export type CharClass =
+  | "upper"
+  | "lower"
+  | "digit"
+  | "special"
+  | "ascii-printable"
+  | { chars: string };
 
 /** min/maxLength come from the input's attributes; -1 or 0 means unset. */
 export interface FieldRules {
@@ -87,7 +104,8 @@ function readCustom(t: string, start: number): { chars: string; end: number } {
   for (let j = start + 1; j < t.length; j++) {
     const c = t[j]!;
     if (c === "]") {
-      if (t[j + 1] === "]" && (j + 2 >= t.length || /[\s,;]/.test(t[j + 2]!))) return { chars: chars + "]", end: j + 2 };
+      if (t[j + 1] === "]" && (j + 2 >= t.length || /[\s,;]/.test(t[j + 2]!)))
+        return { chars: chars + "]", end: j + 2 };
       return { chars, end: j + 1 };
     }
     if (c === "-" && j !== start + 1) continue;
@@ -97,7 +115,10 @@ function readCustom(t: string, start: number): { chars: string; end: number } {
 }
 
 /** Comma-separated values up to the next `;` outside brackets. */
-function readValues(t: string, start: number): { values: (string | { chars: string })[]; end: number } {
+function readValues(
+  t: string,
+  start: number,
+): { values: (string | { chars: string })[]; end: number } {
   const values: (string | { chars: string })[] = [];
   let word = "";
   let i = start;
@@ -180,11 +201,16 @@ export function parsePasswordRules(text: string): ParsedRules {
 function charsOf(c: CharClass): string {
   if (typeof c !== "string") return c.chars;
   switch (c) {
-    case "upper": return UPPER;
-    case "lower": return LOWER;
-    case "digit": return DIGITS;
-    case "special": return SPECIAL;
-    case "ascii-printable": return UPPER + LOWER + DIGITS + SPECIAL;
+    case "upper":
+      return UPPER;
+    case "lower":
+      return LOWER;
+    case "digit":
+      return DIGITS;
+    case "special":
+      return SPECIAL;
+    case "ascii-printable":
+      return UPPER + LOWER + DIGITS + SPECIAL;
   }
 }
 
@@ -216,9 +242,18 @@ function runsOk(pw: string[], max?: number): boolean {
 }
 
 /** Null when 100 random draws all break max-consecutive. */
-function generate(groups: string[][], pool: string[], length: number, maxConsecutive?: number): string | null {
-  if (!pool.length || groups.some((g) => !g.length)) throw new Error("password rules allow no usable characters");
-  if (groups.length > length) throw new Error(`password rules require ${groups.length} character groups but allow only ${length} characters`);
+function generate(
+  groups: string[][],
+  pool: string[],
+  length: number,
+  maxConsecutive?: number,
+): string | null {
+  if (!pool.length || groups.some((g) => !g.length))
+    throw new Error("password rules allow no usable characters");
+  if (groups.length > length)
+    throw new Error(
+      `password rules require ${groups.length} character groups but allow only ${length} characters`,
+    );
   for (let attempt = 0; attempt < 100; attempt++) {
     const chars = groups.map(pickOf);
     while (chars.length < length) chars.push(pickOf(pool));
@@ -269,7 +304,9 @@ export function alphanumericPasswordFor(field: FieldRules): string | null {
   const required = rules.required.map((g) => usable(onlyAlnum(unique(g.map(charsOf).join("")))));
   if (required.some((g) => !g.length)) return null;
   // one of each class, wherever the rules permit it
-  const classes = [UPPER, LOWER, DIGITS].map((set) => usable(allowed.filter((c) => set.includes(c)))).filter((g) => g.length);
+  const classes = [UPPER, LOWER, DIGITS]
+    .map((set) => usable(allowed.filter((c) => set.includes(c))))
+    .filter((g) => g.length);
   const length = Math.min(Math.max(15, lo), hi);
   return generate([...required, ...classes], pool, length, rules.maxConsecutive);
 }
@@ -297,5 +334,10 @@ export function complexPasswordFor(field: FieldRules): string | null {
   });
   const classes = [UPPER, LOWER, DIGITS].map((set) => inPool(within(set))).filter((g) => g.length);
   const length = Math.min(Math.max(20, lo), hi);
-  return generate([...required, ...classes, symbols], [...pool, ...required.flat()], length, rules.maxConsecutive);
+  return generate(
+    [...required, ...classes, symbols],
+    [...pool, ...required.flat()],
+    length,
+    rules.maxConsecutive,
+  );
 }

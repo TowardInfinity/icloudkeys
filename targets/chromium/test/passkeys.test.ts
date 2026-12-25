@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { setPasskeyHiding } from "../src/settings.ts";
 
 const SCRIPT = fileURLToPath(new URL("../dist/passkeys.js", import.meta.url));
@@ -29,7 +29,9 @@ async function open(): Promise<Page> {
   });
   await page.addInitScript({ content: await readFile(SCRIPT, "utf8") });
   // a secure context, where WebAuthn exists
-  await page.route("https://site.test/", (r) => r.fulfill({ contentType: "text/html", body: "<p>site</p>" }));
+  await page.route("https://site.test/", (r) =>
+    r.fulfill({ contentType: "text/html", body: "<p>site</p>" }),
+  );
   await page.goto("https://site.test/");
   return page;
 }
@@ -37,8 +39,12 @@ async function open(): Promise<Page> {
 describe("passkey suggestions hidden", () => {
   it("tells the page passkey autofill is unavailable", async () => {
     const page = await open();
-    expect(await page.evaluate(() => PublicKeyCredential.isConditionalMediationAvailable())).toBe(false);
-    const caps = await page.evaluate(async () => (PublicKeyCredential as any).getClientCapabilities?.());
+    expect(await page.evaluate(() => PublicKeyCredential.isConditionalMediationAvailable())).toBe(
+      false,
+    );
+    const caps = await page.evaluate(async () =>
+      (PublicKeyCredential as any).getClientCapabilities?.(),
+    );
     if (caps) expect(caps.conditionalGet).toBe(false);
     await page.close();
   });
@@ -47,10 +53,22 @@ describe("passkey suggestions hidden", () => {
     const page = await open();
     const outcome = await page.evaluate(async () => {
       const ctl = new AbortController();
-      const pending = navigator.credentials.get({ mediation: "conditional", signal: ctl.signal } as CredentialRequestOptions);
-      const early = await Promise.race([pending.then(() => "settled", () => "settled"), new Promise((r) => setTimeout(() => r("pending"), 200))]);
+      const pending = navigator.credentials.get({
+        mediation: "conditional",
+        signal: ctl.signal,
+      } as CredentialRequestOptions);
+      const early = await Promise.race([
+        pending.then(
+          () => "settled",
+          () => "settled",
+        ),
+        new Promise((r) => setTimeout(() => r("pending"), 200)),
+      ]);
       ctl.abort();
-      const aborted = await pending.then(() => "resolved", (e) => e.name);
+      const aborted = await pending.then(
+        () => "resolved",
+        (e) => e.name,
+      );
       await navigator.credentials.get({ mediation: "required" } as CredentialRequestOptions);
       return { early, aborted, asked: (window as any).__asked };
     });
@@ -65,7 +83,8 @@ describe("setPasskeyHiding", () => {
     const calls: string[] = [];
     (globalThis as any).chrome = {
       scripting: {
-        getRegisteredContentScripts: async ({ ids: want }: { ids: string[] }) => want.filter((i) => ids.has(i)).map((id) => ({ id })),
+        getRegisteredContentScripts: async ({ ids: want }: { ids: string[] }) =>
+          want.filter((i) => ids.has(i)).map((id) => ({ id })),
         registerContentScripts: async (s: { id: string; world: string; runAt: string }[]) => {
           for (const x of s) ids.add(x.id);
           calls.push(`register ${s[0]!.world} ${s[0]!.runAt}`);
